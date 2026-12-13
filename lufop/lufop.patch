@@ -1,9 +1,9 @@
 diff --git a/extensions/waze/audio-apps/src/main/java/io/github/forsigh/waze/extension/audioapps/radars/LufopImportActivity.java b/extensions/waze/audio-apps/src/main/java/io/github/forsigh/waze/extension/audioapps/radars/LufopImportActivity.java
 new file mode 100644
-index 0000000..4a0d7f9
+index 0000000..c1aa3aa
 --- /dev/null
 +++ b/extensions/waze/audio-apps/src/main/java/io/github/forsigh/waze/extension/audioapps/radars/LufopImportActivity.java
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,174 @@
 +package io.github.forsigh.waze.extension.audioapps.radars;
 +
 +import android.app.Activity;
@@ -34,8 +34,7 @@ index 0000000..4a0d7f9
 + * points are added to the speed-camera map and alerts, next to Radarbot's.
 + *
 + * Every .asc file in the zip is one category of one country, named like FRFixeFR50.asc
-+ * (country, category, limit); each line is {@code lon, lat, "label"}. Switzerland's files (CH...) are
-+ * skipped: Swiss law (art. 98a LCR) forbids devices that warn of traffic controls.
++ * (country, category, limit); each line is {@code lon, lat, "label"}.
 + *
 + * The points are kept as lufop.txt, one "lat6;lon6;limit;type" line each, in a folder of their own
 + * (app_forsigh_lufop): Waze empties its files folder when its version changes, so a Waze or patch
@@ -44,8 +43,6 @@ index 0000000..4a0d7f9
 +public final class LufopImportActivity extends Activity {
 +    private static final String TAG = "ForsighLufop";
 +    static final String CACHE = "lufop.txt";
-+    static final String PREFS = "forsigh_settings";
-+    static final String KEY_IMPORTED_AT = "lufop_imported_at";
 +
 +    /** Where the imported points live; outside the files folder Waze clears on updates. */
 +    static File file(Context context) {
@@ -117,7 +114,6 @@ index 0000000..4a0d7f9
 +                name = name.substring(name.lastIndexOf('/') + 1);
 +                if (!name.toLowerCase(Locale.ROOT).endsWith(".asc") || name.length() < 7) continue;
 +                String cc = name.substring(0, 2).toUpperCase(Locale.ROOT);
-+                if ("CH".equals(cc)) continue; // see the class comment
 +                String base = name.substring(2, name.length() - 4);
 +                int type = typeOf(base);
 +                if (type == SKIP) continue;
@@ -149,8 +145,6 @@ index 0000000..4a0d7f9
 +        //noinspection ResultOfMethodCallIgnored
 +        out.delete();
 +        if (!tmp.renameTo(out)) throw new java.io.IOException("rename failed");
-+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-+                .putLong(KEY_IMPORTED_AT, System.currentTimeMillis()).apply();
 +        Log.i(TAG, "imported " + kept + " " + perCountry);
 +        return kept;
 +    }
@@ -185,7 +179,7 @@ index 0000000..4a0d7f9
 +    }
 +}
 diff --git a/extensions/waze/audio-apps/src/main/java/io/github/forsigh/waze/extension/audioapps/radars/Radars.java b/extensions/waze/audio-apps/src/main/java/io/github/forsigh/waze/extension/audioapps/radars/Radars.java
-index 706c09a..c67ff07 100644
+index 706c09a..76ad022 100644
 --- a/extensions/waze/audio-apps/src/main/java/io/github/forsigh/waze/extension/audioapps/radars/Radars.java
 +++ b/extensions/waze/audio-apps/src/main/java/io/github/forsigh/waze/extension/audioapps/radars/Radars.java
 @@ -167,6 +167,8 @@ public final class Radars {
@@ -211,7 +205,7 @@ index 706c09a..c67ff07 100644
          revalidateRb(context);
      }
  
-@@ -403,6 +411,77 @@ public final class Radars {
+@@ -403,6 +411,44 @@ public final class Radars {
          if (any) rebuild();
      }
  
@@ -240,39 +234,6 @@ index 706c09a..c67ff07 100644
 +            luRows = rows;
 +        }
 +        Log.i(TAG, "radars: lufop " + rows.size());
-+        remindLufop(context, rows.isEmpty());
-+    }
-+
-+    /** Lufop's free files change on the 1st of each month. */
-+    private static final long LUFOP_STALE_MS = 32L * 24 * 3600 * 1000;
-+    private static final String KEY_LUFOP_REMINDED = "lufop_reminded_at";
-+
-+    /**
-+     * Once a day at most, at launch: a toast when the imported Lufop zip is over a month old, or when
-+     * a zip was imported once but its points are gone. Nothing for someone who never imported one.
-+     */
-+    private static void remindLufop(final Context context, boolean missing) {
-+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-+        long importedAt = prefs.getLong(LufopImportActivity.KEY_IMPORTED_AT, 0);
-+        long now = System.currentTimeMillis();
-+        if (importedAt == 0) return;
-+        if (now - prefs.getLong(KEY_LUFOP_REMINDED, 0) < 20L * 3600 * 1000) return;
-+        final String text;
-+        if (missing) {
-+            text = "Radars Lufop : liste vide. Réimporte le zip Lufop (ouvre-le avec Waze).";
-+        } else if (now - importedAt > LUFOP_STALE_MS) {
-+            text = "Radars Lufop : ta liste a " + ((now - importedAt) / (24L * 3600 * 1000))
-+                    + " jours. Télécharge le nouveau zip sur lufop.net et ouvre-le avec Waze.";
-+        } else {
-+            return;
-+        }
-+        prefs.edit().putLong(KEY_LUFOP_REMINDED, now).apply();
-+        MAIN.post(new Runnable() {
-+            @Override
-+            public void run() {
-+                android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show();
-+            }
-+        });
 +    }
 +
 +    /** A new Lufop zip was imported: reload it and redraw, if the cameras are running. */
@@ -289,7 +250,7 @@ index 706c09a..c67ff07 100644
      /** Conditional refresh of everything cached; forced full download past a week. */
      private static void revalidateRb(final Context context) {
          final SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-@@ -624,13 +703,18 @@ public final class Radars {
+@@ -624,13 +670,18 @@ public final class Radars {
       */
      private static void rebuild() {
          HashMap<String, List<int[]>> rb;
@@ -309,7 +270,7 @@ index 706c09a..c67ff07 100644
              for (int[] r : rows) {
                  double la = r[0] / 1e6, lo = r[1] / 1e6;
                  int best = -1;
-@@ -666,7 +750,7 @@ public final class Radars {
+@@ -666,7 +717,7 @@ public final class Radars {
              grid = index;
          }
          Log.i(TAG, "radars: merged total=" + merged.size() + " duplicates=" + duplicates
@@ -320,7 +281,7 @@ index 706c09a..c67ff07 100644
  
 diff --git a/patches/src/main/kotlin/io/github/forsigh/waze/LufopPatch.kt b/patches/src/main/kotlin/io/github/forsigh/waze/LufopPatch.kt
 new file mode 100644
-index 0000000..2262992
+index 0000000..4896e6e
 --- /dev/null
 +++ b/patches/src/main/kotlin/io/github/forsigh/waze/LufopPatch.kt
 @@ -0,0 +1,61 @@
@@ -344,7 +305,7 @@ index 0000000..2262992
 +    name = "Lufop danger zones",
 +    description = "Adds Lufop's danger-zone files to the speed cameras: open Lufop's \"Zones de danger EU ASC\" " +
 +        "zip with Waze and its points appear on the map and in the alerts, next to Radarbot's. Re-import " +
-+        "the zip to update. Swiss files are skipped (art. 98a LCR).",
++        "the zip to update.",
 +    default = true,
 +) {
 +    compatibleWith(COMPATIBILITY_WAZE_529)
