@@ -1,0 +1,122 @@
+name: Build Forsigh + Lufop
+
+# Every morning: if Forsigh has published a new version, take it, apply lufop/lufop.patch on top,
+# build the bundle, publish a release vX.Y.Z-lufop and point patches-bundle.json at it, so Morphe
+# Manager offers the update. If the patch no longer applies or the build fails, nothing is published
+# (Waze stays on the last good version) and an issue is opened.
+# Only GITHUB_TOKEN is needed: this repo's branch is never rebased, only patches-bundle.json changes.
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild even if this version was already published'
+        type: boolean
+        default: false
+  push:
+    paths:
+      - 'lufop/**'
+
+permissions:
+  contents: write
+  packages: read
+  issues: write
+
+concurrency:
+  group: lufop-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: This repo (patch + bundle pointer)
+        uses: actions/checkout@v4
+        with:
+          path: self
+
+      - name: Forsigh's latest
+        uses: actions/checkout@v4
+        with:
+          repository: Forsigh/waze-patches
+          ref: main
+          path: upstream
+
+      - name: Anything new?
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(sed -n 's/^version *= *//p' upstream/gradle.properties | tr -d '\r ')
+          PATCH_ID=$(sha1sum self/lufop/lufop.patch | cut -c1-7)
+          TAG="v${VERSION}-lufop-${PATCH_ID}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${{ inputs.force }}" != "true" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Already published $TAG"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Apply the Lufop patch
+        if: steps.check.outputs.skip == 'false'
+        working-directory: upstream
+        run: git apply --3way ../self/lufop/lufop.patch || git apply ../self/lufop/lufop.patch
+
+      - uses: actions/setup-java@v4
+        if: steps.check.outputs.skip == 'false'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.check.outputs.skip == 'false'
+
+      - name: Build
+        if: steps.check.outputs.skip == 'false'
+        working-directory: upstream
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: ./gradlew generatePatchesList buildAndroid --no-daemon
+
+      - name: Publish and point Morphe at it
+        if: steps.check.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.check.outputs.tag }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          MPP=$(ls upstream/patches/build/libs/patches-*.mpp | head -1)
+          NAME="patches-${VERSION}-lufop.mpp"
+          cp "$MPP" "$NAME"
+          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" "$NAME" -R "$GITHUB_REPOSITORY" --title "$TAG" \
+            --notes "Forsigh ${VERSION} + Lufop danger zones (built automatically)."
+          python3 - <<EOF
+          import json, datetime
+          json.dump({
+            "created_at": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S"),
+            "description": "Forsigh ${VERSION} + Lufop danger zones",
+            "download_url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${NAME}",
+            "signature_download_url": "",
+            "version": "${VERSION}-lufop",
+            "page_url": "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}",
+          }, open("self/patches-bundle.json", "w"), indent=1)
+          EOF
+          cd self
+          git config user.name "lufop-build"
+          git config user.email "lufop-build@users.noreply.github.com"
+          git add patches-bundle.json
+          git commit -m "bundle: ${TAG}" && git push
+
+      - name: Open an issue if it failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create -R "$GITHUB_REPOSITORY" \
+            --title "Mise à jour Forsigh ${{ steps.check.outputs.version }} : échec" \
+            --body "La construction automatique a échoué (patch Lufop ou build). Waze reste sur la dernière version publiée, rien n'est cassé. Détails : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" || true
