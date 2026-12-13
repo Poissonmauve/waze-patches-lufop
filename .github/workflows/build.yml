@@ -18,6 +18,7 @@ on:
   push:
     paths:
       - 'lufop/**'
+      - '.github/workflows/**'
 
 permissions:
   contents: write
@@ -54,7 +55,7 @@ jobs:
           TAG="v${VERSION}-lufop-${PATCH_ID}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${{ inputs.force }}" != "true" ]; then
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${{ inputs.force }}" != "true" ] && [ "$GITHUB_EVENT_NAME" != "push" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Already published $TAG"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -89,7 +90,12 @@ jobs:
           TAG: ${{ steps.check.outputs.tag }}
           VERSION: ${{ steps.check.outputs.version }}
         run: |
-          MPP=$(ls upstream/patches/build/libs/patches-*.mpp | head -1)
+          ls -la upstream/patches/build/libs/
+          # the real bundle is the largest .mpp (the others are sources/javadoc stubs)
+          MPP=$(ls -S upstream/patches/build/libs/*.mpp | head -1)
+          SIZE=$(stat -c %s "$MPP")
+          echo "Bundle: $MPP ($SIZE bytes)"
+          if [ "$SIZE" -lt 100000 ]; then echo "Bundle too small, not publishing"; exit 1; fi
           NAME="patches-${VERSION}-lufop.mpp"
           cp "$MPP" "$NAME"
           gh release delete "$TAG" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
