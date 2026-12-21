@@ -1,9 +1,10 @@
 name: Build Forsigh + Lufop
 
-# Every morning: if Forsigh has published a new version, take it, apply lufop/lufop.patch on top,
-# build the bundle, publish a release vX.Y.Z-lufop and point patches-bundle.json at it, so Morphe
-# Manager offers the update. If the patch no longer applies or the build fails, nothing is published
-# (Waze stays on the last good version) and an issue is opened.
+# Every morning: if Forsigh has published a new version, take it, add the Lufop import on top
+# (lufop/apply.py: two new files and one line in Radars.java), build, publish a release and point
+# patches-bundle.json at it, so Morphe Manager offers the update. If that fails, nothing is published
+# (Waze stays on the last good version), the run itself stays green (no daily failure e-mail), and a
+# single issue is opened and kept up to date until a later build succeeds and closes it.
 # Only GITHUB_TOKEN is needed: this repo's branch is never rebased, only patches-bundle.json changes.
 
 on:
@@ -51,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(sed -n 's/^version *= *//p' upstream/gradle.properties | tr -d '\r ')
-          PATCH_ID=$(sha1sum self/lufop/lufop.patch | cut -c1-7)
+          PATCH_ID=$(cat self/lufop/* | sha1sum | cut -c1-7)
           TAG="v${VERSION}-lufop-${PATCH_ID}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -61,22 +62,25 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Apply the Lufop patch
+      - name: Add the Lufop import
+        id: apply
         if: steps.check.outputs.skip == 'false'
-        working-directory: upstream
-        run: git apply --3way ../self/lufop/lufop.patch || git apply ../self/lufop/lufop.patch
+        continue-on-error: true
+        run: python3 self/lufop/apply.py upstream
 
       - uses: actions/setup-java@v4
-        if: steps.check.outputs.skip == 'false'
+        if: steps.check.outputs.skip == 'false' && steps.apply.outcome == 'success'
         with:
           distribution: temurin
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v4
-        if: steps.check.outputs.skip == 'false'
+        if: steps.check.outputs.skip == 'false' && steps.apply.outcome == 'success'
 
       - name: Build
-        if: steps.check.outputs.skip == 'false'
+        id: build
+        if: steps.check.outputs.skip == 'false' && steps.apply.outcome == 'success'
+        continue-on-error: true
         working-directory: upstream
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -84,7 +88,9 @@ jobs:
         run: ./gradlew generatePatchesList buildAndroid --no-daemon
 
       - name: Publish and point Morphe at it
-        if: steps.check.outputs.skip == 'false'
+        id: publish
+        if: steps.check.outputs.skip == 'false' && steps.build.outcome == 'success'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.check.outputs.tag }}
@@ -118,11 +124,23 @@ jobs:
           git add patches-bundle.json
           git commit -m "bundle: ${TAG}" && git push
 
-      - name: Open an issue if it failed
-        if: failure()
+      - name: One issue while it is broken, closed once it works again
+        if: always() && steps.check.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OK: ${{ steps.publish.outcome == 'success' }}
+          VERSION: ${{ steps.check.outputs.version }}
         run: |
-          gh issue create -R "$GITHUB_REPOSITORY" \
-            --title "Mise à jour Forsigh ${{ steps.check.outputs.version }} : échec" \
-            --body "La construction automatique a échoué (patch Lufop ou build). Waze reste sur la dernière version publiée, rien n'est cassé. Détails : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" || true
+          TITLE="Build automatique en panne"
+          OPEN=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" --json number -q '.[0].number')
+          RUN="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ "$OK" = "true" ]; then
+            [ -n "$OPEN" ] && gh issue close "$OPEN" -R "$GITHUB_REPOSITORY" --comment "Réparé : Forsigh ${VERSION} + Lufop publié." || true
+            # older one-per-failure issues
+            for n in $(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "Mise à jour Forsigh in:title" --json number -q '.[].number'); do
+              gh issue close "$n" -R "$GITHUB_REPOSITORY" --comment "Réparé : Forsigh ${VERSION} + Lufop publié." || true
+            done
+          elif [ -z "$OPEN" ]; then
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" \
+              --body "Forsigh ${VERSION} + Lufop n'a pas pu être construit. Waze reste sur la dernière version publiée, rien n'est cassé. Détails : $RUN"
+          fi
