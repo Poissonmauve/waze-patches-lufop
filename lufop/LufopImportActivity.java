@@ -19,6 +19,8 @@ import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,12 +47,65 @@ public final class LufopImportActivity extends Activity {
     private static List<int[]> rows;
 
     /**
-     * The one hook in Forsigh's code: Radars.rebuild() calls this with its per-country Radarbot rows,
-     * and the Lufop points join them as one more "country", merged and de-duplicated like the others.
+     * The one hook in Forsigh's code: Radars.rebuild() calls this with a copy of its per-country
+     * Radarbot rows, and the Lufop points join them as one more "country". A Lufop point next to a
+     * Radarbot one is left out here, so rebuild()'s merge never changes a Radarbot camera's type,
+     * limit or position: Lufop only adds the cameras Radarbot does not have.
      */
     public static void addTo(Map<String, List<int[]>> rb) {
-        List<int[]> r = rows();
-        if (!r.isEmpty()) rb.put("lufop", r);
+        List<int[]> extra = notIn(rows(), rb.values());
+        if (!extra.isEmpty()) rb.put("lufop", extra);
+        Log.i(TAG, "lufop: " + extra.size() + " points added, Radarbot rows untouched");
+    }
+
+    /** Whether there is anything to show before (or without) Radarbot's own data. */
+    public static boolean hasPoints() {
+        return !rows().isEmpty();
+    }
+
+    /** Rebuild() merges two points up to 40 m apart; a little more, so none of ours is ever merged. */
+    private static final double NEAR_M = 45;
+    /** Grid cell in microdegrees of latitude (about 111 m). */
+    private static final int CELL = 1000;
+
+    /** The points of {@code mine} farther than {@link #NEAR_M} from every one of {@code theirs}. Pure. */
+    static List<int[]> notIn(List<int[]> mine, Collection<List<int[]>> theirs) {
+        if (mine.isEmpty()) return mine;
+        HashMap<Long, List<int[]>> grid = new HashMap<>();
+        for (List<int[]> rows : theirs) {
+            for (int[] r : rows) {
+                long k = cell(Math.floorDiv(r[0], CELL), Math.floorDiv(r[1], CELL));
+                List<int[]> l = grid.get(k);
+                if (l == null) grid.put(k, l = new ArrayList<>(2));
+                l.add(r);
+            }
+        }
+        List<int[]> out = new ArrayList<>();
+        for (int[] m : mine) {
+            if (!near(m, grid)) out.add(m);
+        }
+        return out;
+    }
+
+    private static boolean near(int[] m, HashMap<Long, List<int[]>> grid) {
+        double cos = Math.max(0.05, Math.cos(Math.toRadians(m[0] / 1e6)));
+        int reach = (int) Math.ceil(NEAR_M / (CELL * 0.11132 * cos)); // cells to look at, east and west
+        int y = Math.floorDiv(m[0], CELL), x = Math.floorDiv(m[1], CELL);
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -reach; dx <= reach; dx++) {
+                List<int[]> l = grid.get(cell(y + dy, x + dx));
+                if (l == null) continue;
+                for (int[] r : l) {
+                    double north = (r[0] - m[0]) * 0.11132, east = (r[1] - m[1]) * 0.11132 * cos;
+                    if (north * north + east * east <= NEAR_M * NEAR_M) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static long cell(int y, int x) {
+        return ((long) y << 32) ^ (x & 0xffffffffL);
     }
 
     private static synchronized List<int[]> rows() {

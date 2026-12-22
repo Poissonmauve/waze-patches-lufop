@@ -1,7 +1,7 @@
 name: Build Forsigh + Lufop
 
-# Every morning: if Forsigh has published a new version, take it, add the Lufop import on top
-# (lufop/apply.py: two new files and one line in Radars.java), build, publish a release and point
+# Every 6 hours: if Forsigh has published a new version (stable or dev, whichever is newer), take it, add the Lufop import on top
+# (lufop/apply.py: two new files, small edits to Radars.java and MapIcons.java), build, publish a release and point
 # patches-bundle.json at it, so Morphe Manager offers the update. If that fails, nothing is published
 # (Waze stays on the last good version), the run itself stays green (no daily failure e-mail), and a
 # single issue is opened and kept up to date until a later build succeeds and closes it.
@@ -9,7 +9,7 @@ name: Build Forsigh + Lufop
 
 on:
   schedule:
-    - cron: '17 5 * * *'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -39,11 +39,21 @@ jobs:
         with:
           path: self
 
+      - name: Stable or dev, whichever is newer
+        id: pick
+        run: |
+          RAW=https://raw.githubusercontent.com/Forsigh/waze-patches
+          curl -fsSL --retry 3 "$RAW/main/gradle.properties" -o main.properties
+          curl -fsSL --retry 3 "$RAW/dev/gradle.properties" -o dev.properties || true
+          REF=$(python3 self/lufop/pick.py main.properties dev.properties)
+          echo "Building Forsigh's $REF"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+
       - name: Forsigh's latest
         uses: actions/checkout@v4
         with:
           repository: Forsigh/waze-patches
-          ref: main
+          ref: ${{ steps.pick.outputs.ref }}
           path: upstream
 
       - name: Anything new?
@@ -114,7 +124,7 @@ jobs:
             "description": "Forsigh ${VERSION} + Lufop danger zones",
             "download_url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${NAME}",
             "signature_download_url": "",
-            "version": "${VERSION}-lufop",
+            "version": "${VERSION}-lufop.${GITHUB_RUN_NUMBER}",
             "page_url": "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}",
           }, open("self/patches-bundle.json", "w"), indent=1)
           EOF
