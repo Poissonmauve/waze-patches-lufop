@@ -47,14 +47,15 @@ Cameras can be missing, moved or wrong. The sign on the road is what counts. Set
 The phone stays on the table, and a fake position takes it on a real ten-minute drive: a Radarbot camera within the limit, a Lufop
 zone too fast then slower, a **live** Blitzer.de camera too fast.
 
-1. **The drive:** Actions → [Test drive](../../actions/workflows/circuit.yml) → Run workflow (or, on your own computer,
-   `python3 lufop/circuit.py`), then download `circuit` at the bottom of the page. Live cameras go away quickly: make a new one for each
-   test. [The one of the tests](lufop/test/circuit) is enough for Radarbot and Lufop.
+1. **The drive**, two files to download on the phone: [circuit.gpx](https://cdn.jsdelivr.net/gh/Poissonmauve/waze-patches-lufop@main/lufop/test/circuit/circuit.gpx) and
+   [circuit-lufop.zip](https://cdn.jsdelivr.net/gh/Poissonmauve/waze-patches-lufop@main/lufop/test/circuit/circuit-lufop.zip). Live cameras go away quickly: for a fresh one, Actions →
+   [Test drive](../../actions/workflows/circuit.yml) → Run workflow, then download `circuit` at the bottom of the page (or
+   `python3 lufop/circuit.py` on your own computer).
 2. **The app that replays it:** [GPX Mock Location](https://f-droid.org/packages/su.mya.mocklock/) (free software), to select in Developer
    options → Select mock location app.
 3. **In Waze:** Forsigh Patches → ghost mode on, to stay invisible to other drivers. Alerts → Lufop: import
    `circuit-lufop.zip`. It replaces your real file, which you import again afterwards.
-4. Open `circuit.gpx` in GPX Mock Location, **Start**, and go back to Waze at once. Follow along with `circuit.md`: what to hear, and at
+4. Open `circuit.gpx` in GPX Mock Location, **Start**, and go back to Waze at once. Follow along with [circuit.md](lufop/test/circuit/circuit.md): what to hear, and at
    which minute.
 
 If the arrow jumps to your real position, turn off Google's "Location Accuracy" during the test. At the end, stop the app and set the

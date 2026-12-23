@@ -48,14 +48,15 @@ Un radar peut manquer, avoir bougé ou être faux. C'est le panneau sur la route
 Le téléphone reste sur la table, une fausse position lui fait parcourir un vrai trajet de dix minutes : un radar Radarbot sous la
 limite, une zone Lufop trop vite puis plus lentement, un radar Blitzer.de **en direct** trop vite.
 
-1. **Le circuit :** Actions → [Test drive](../../actions/workflows/circuit.yml) → Run workflow (ou, sur sa propre machine,
-   `python3 lufop/circuit.py`), et télécharger `circuit` au bas de la page. Les radars en direct disparaissent vite : en refaire un
-   à chaque essai. [Celui des tests](lufop/test/circuit) suffit pour Radarbot et Lufop.
+1. **Le circuit**, deux fichiers à télécharger sur le téléphone : [circuit.gpx](https://cdn.jsdelivr.net/gh/Poissonmauve/waze-patches-lufop@main/lufop/test/circuit/circuit.gpx) et
+   [circuit-lufop.zip](https://cdn.jsdelivr.net/gh/Poissonmauve/waze-patches-lufop@main/lufop/test/circuit/circuit-lufop.zip). Les radars en direct disparaissent vite : pour un circuit frais, Actions →
+   [Test drive](../../actions/workflows/circuit.yml) → Run workflow, puis télécharger `circuit` au bas de la page (ou
+   `python3 lufop/circuit.py` sur son ordinateur).
 2. **L'application qui le rejoue :** [GPX Mock Location](https://f-droid.org/packages/su.mya.mocklock/) (libre), à choisir dans Options
    pour les développeurs → Application de position fictive.
 3. **Dans Waze :** Forsigh Patches → mode fantôme activé, pour rester invisible des autres conducteurs. Alerts → Lufop : importer
    `circuit-lufop.zip`. Il remplace le vrai fichier, à réimporter ensuite.
-4. Ouvrir `circuit.gpx` dans GPX Mock Location, **Start**, puis revenir aussitôt dans Waze. Suivre avec `circuit.md`, qui dit quoi
+4. Ouvrir `circuit.gpx` dans GPX Mock Location, **Start**, puis revenir aussitôt dans Waze. Suivre avec [circuit.md](lufop/test/circuit/circuit.md), qui dit quoi
    entendre et à quelle minute.
 
 Si la flèche saute vers la vraie position, couper « Précision de la localisation » de Google le temps du test. À la fin, arrêter
