@@ -1,0 +1,67 @@
+# Forsigh + Lufop + Blitzer.de : tous les radars dans Waze
+
+**[English](README.md)** · [Changements](CHANGELOG.md) · [Signaler un problème](../../issues/new/choose)
+
+Les [patchs Waze de Forsigh](https://github.com/Forsigh/waze-patches), avec deux sources de radars en plus, sur la carte de
+Waze et avec les mêmes alertes :
+
+| Source | Ce qu'elle apporte | En direct ? |
+|---|---|---|
+| **Waze** | les signalements de ses conducteurs, inchangés | oui |
+| **Blitzer.de** | les radars mobiles signalés en ce moment, actualisés toutes les 4 minutes sur la route | oui |
+| **Radarbot** (par Forsigh) | radars fixes et emplacements habituels des mobiles, listes mises à jour presque chaque jour | non |
+| **Lufop** | zones de danger, à partir d'un fichier à importer | non |
+
+Un seul radar par endroit : ceux de Radarbot ne sont jamais modifiés, un radar en direct passe devant une zone Lufop.
+
+**Les alertes sont les mêmes pour toutes les sources et tous les types de radars :** un bip et une carte (type, limite,
+distance, source) à l'approche. Au-dessus de la limite, un bip toutes les 3 secondes, toutes les 2 à partir de 500 m, chaque
+seconde à partir de 200 m, jusqu'à ce qu'on ralentisse ou qu'il soit passé. Si la limite du radar n'est pas connue, c'est
+celle de la route dans Waze qui compte.
+
+## Installer
+
+1. Dans [Morphe Manager](https://morphe.software), ajouter cette source :
+   **[en un geste depuis le téléphone](https://morphe.software/add-source?github=Poissonmauve/waze-patches-lufop)**, ou
+   Sources → **+** → Remote → `https://github.com/Poissonmauve/waze-patches-lufop`.
+2. Si la source de Forsigh est déjà là, la désactiver pour Waze : celle-ci contient tous ses patchs.
+3. Patcher Waze (version conseillée par Morphe) avec au moins **Speed cameras**, **Lufop danger zones** et **Driving
+   assistant** (c'est lui qui connaît la limite de la route).
+4. Dans Waze : Réglages → **Forsigh Patches** → **Alerts**. Trois lignes, Radarbot, Lufop et Blitzer.de, disent combien de
+   radars chacune a et de quand ils datent. Toucher **Lufop** pour importer son fichier.
+
+Morphe Manager prévient des mises à jour. L'option « Pre-release » de la source donne tout de suite la dernière version de
+Forsigh ; sans elle, une version arrive après trois jours sans histoire.
+
+## Avant de rouler
+
+**Avertir un conducteur des contrôles de vitesse est interdit dans certains pays**, au moins la Suisse, le Liechtenstein,
+l'Allemagne, la France, l'Irlande, Chypre, la Slovaquie et la Macédoine du Nord (vérifié en décembre 2026 ; les lois changent).
+Pour mettre Blitzer.de en pause dans un pays, écrire son code dans Waze : Forsigh Patches → Alerts → Blitzer.de (`CH DE FR`, ou
+`ALL` pour tout couper). Les pays en pause dès le départ sont dans [`lufop/exceptions.txt`](lufop/exceptions.txt) ; **une liste
+vide veut dire aucun**. Radarbot et Lufop ne sont pas filtrés par pays. Chacun répond de l'usage qu'il en fait.
+
+Un radar peut manquer, avoir bougé ou être faux. C'est le panneau sur la route qui compte. Tout régler avant de partir.
+
+## Si quelque chose casse
+
+| Quoi | Comment on le sait |
+|---|---|
+| Une source ne marche plus | sa ligne dans Forsigh Patches → Alerts le dit (⚠), et un ticket s'ouvre ici |
+| Le code de Forsigh change, ou un test échoue | rien n'est publié, on garde la dernière bonne version, un ticket s'ouvre ici |
+| Une mise à jour est mauvaise | en reprendre une plus ancienne dans [Releases](../../releases) : Morphe Manager → Sources → + → Local |
+
+## Vie privée
+
+Blitzer.de reçoit la zone autour de vous, arrondie à environ 5 km, jamais la position exacte, et rien du tout dans un pays en
+pause. Le serveur de Radarbot voit seulement de quel pays on demande la liste. Ce projet n'a pas de serveur et ne collecte rien.
+
+## Comment c'est fait
+
+Toutes les 6 heures, une [action GitHub](.github/workflows/build.yml) prend Forsigh, applique [nos changements](lufop/apply.py),
+compile, [roule vers chaque type de radar](lufop/test/Checks.java) de chaque source en comptant les bips, et ne publie que si tout
+passe. [Une autre](.github/workflows/health.yml) vérifie que les vrais serveurs répondent toujours. Pour participer :
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+GPLv3, comme les projets d'origine ([crédits](CREDITS.md)). Sans lien avec Waze, Google, Radarbot, Lufop, Blitzer.de ou Morphe ;
+leurs noms disent seulement avec quoi ceci fonctionne.

@@ -8,17 +8,16 @@ import org.w3c.dom.Element
 private const val LUFOP_ACTIVITY = "io.github.forsigh.waze.extension.audioapps.radars.LufopImportActivity"
 
 /**
- * Lufop's danger zones on top of the speed cameras: open Lufop's "Zones de danger EU ASC" zip with
- * Waze (from the browser's downloads or a file manager, or share it to Waze) and its points join
+ * Lufop's danger zones on top of the speed cameras: choose Lufop's "Zones de danger EU ASC" zip in Forsigh
+ * Patches -> Alerts -> Lufop (or open it with Waze, or share it to Waze) and its points join
  * Radarbot's on the map and in the alerts. The import and the merge live in the extension
  * (`LufopImportActivity`, `Radars`); this row only declares the activity that receives the zip.
  */
 @Suppress("unused")
 val lufopPatch = resourcePatch(
     name = "Lufop danger zones",
-    description = "Adds Lufop's danger-zone files to the speed cameras: open Lufop's \"Zones de danger EU ASC\" " +
-        "zip with Waze and its points appear on the map and in the alerts, next to Radarbot's. Re-import " +
-        "the zip to update.",
+    description = "Adds Lufop's danger zones to the speed cameras, on the map and in the alerts. Import its zip in " +
+        "Forsigh Patches -> Alerts -> Lufop, again now and then to update.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_WAZE_529)
@@ -35,7 +34,6 @@ val lufopPatch = resourcePatch(
                 setAttribute("android:exported", "true")
                 setAttribute("android:label", "Radars Lufop")
                 setAttribute("android:excludeFromRecents", "true")
-                setAttribute("android:noHistory", "true")
                 setAttribute("android:theme", "@android:style/Theme.Translucent.NoTitleBar")
                 appendChild(filter(document, "android.intent.action.VIEW"))
                 appendChild(filter(document, "android.intent.action.SEND"))

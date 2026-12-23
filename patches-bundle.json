@@ -4,5 +4,7 @@
  "download_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/download/v0.30.80-dev.6-lufop-ac88825/patches-0.30.80-dev.6-lufop.mpp",
  "signature_download_url": "",
  "version": "0.30.80-dev.6-lufop.30",
- "page_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v0.30.80-dev.6-lufop-ac88825"
+ "page_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v0.30.80-dev.6-lufop-ac88825",
+ "forsigh": "0.30.80-dev.6",
+ "commit": "5fc405f"
 }

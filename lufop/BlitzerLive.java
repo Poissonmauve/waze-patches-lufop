@@ -42,6 +42,8 @@ final class BlitzerLive {
     /** Mobile checks only: the fixed cameras are Radarbot's and Lufop's. */
     private static final String KINDS = "ts,0,1,2,3,4,5,6,7";
 
+    /** While standing still, the server is left alone for longer: nobody nears a camera. */
+    private static final long PARKED_MS = 15 * 60_000L;
     private static final long REFRESH_MS = 4 * 60_000L, RETRY_MS = 2 * 60_000L, REFUSED_MS = 60 * 60_000L;
     /** Reports older than this without a successful refresh are no longer shown. */
     private static final long STALE_MS = 30 * 60_000L;
@@ -63,8 +65,12 @@ final class BlitzerLive {
 
     /** From Radars.rebuild(): the live points Radarbot does not already have within 45 m. Lufop comes after. */
     static void addTo(Map<String, List<int[]>> all) {
-        List<int[]> extra = LufopImportActivity.notIn(points, all.values());
-        if (!extra.isEmpty()) all.put("blitzer", extra);
+        try {
+            List<int[]> extra = LufopImportActivity.notIn(points, all.values());
+            if (!extra.isEmpty()) all.put("blitzer", extra);
+        } catch (Throwable t) { // never at the expense of the other cameras, or of Waze
+            DebugLog.log(TAG, "blitzer: left out: " + t.getClass().getSimpleName());
+        }
     }
 
     /** The driver's choice in {@link BlitzerSettings}: applied at once, on the next GPS fix at the latest. */
@@ -112,6 +118,14 @@ final class BlitzerLive {
 
     /** From Radars.onFix(), main thread: at most one small background request every few minutes. */
     static void onFix(Location fix) {
+        try {
+            look(fix);
+        } catch (Throwable t) { // Waze and the other cameras go on without us
+            DebugLog.log(TAG, "blitzer: " + t);
+        }
+    }
+
+    private static void look(Location fix) {
         Context context = Contexts.app();
         if (context == null) return;
         if (!loaded) choose(BlitzerSettings.chosen(context));
@@ -134,6 +148,7 @@ final class BlitzerLive {
         boolean moved = Double.isNaN(atLat) || Math.abs(lat - atLat) > MOVED
                 || Math.abs(lon - atLon) * Math.cos(Math.toRadians(lat)) > MOVED;
         if (now < nextAt && !(moved && okAt > 0 && nextAt - now <= REFRESH_MS)) return;
+        if (!moved && !failing && fix.hasSpeed() && fix.getSpeed() < 1 && okAt > 0 && now - okAt < PARKED_MS) return;
         if (!BUSY.compareAndSet(false, true)) return;
         Thread t = new Thread(new Runnable() {
             @Override
@@ -235,18 +250,22 @@ final class BlitzerLive {
 
     /** Adds the answer's cameras to {@code out} as Radars rows, and its groups (type 1000) to {@code clusters}. */
     static void parse(String json, List<int[]> out, List<double[]> clusters) throws Exception {
-        JSONArray pois = new JSONObject(json).optJSONArray("pois");
+        JSONObject answer = new JSONObject(json);
+        if (!answer.has("pois")) throw new java.io.IOException("unknown answer"); // null: nothing around
+        JSONArray pois = answer.optJSONArray("pois");
+        int known = 0;
         for (int i = 0; pois != null && i < pois.length(); i++) {
             JSONObject p = pois.optJSONObject(i);
             if (p == null) continue;
             double lat = p.optDouble("lat", Double.NaN), lon = p.optDouble("lng", Double.NaN);
             if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || (lat == 0 && lon == 0)) continue;
             String kind = p.optString("type", "").trim();
+            if (!kind.equals("1000") && !kind.equals("ts") && !kind.matches("[0-7]")) continue;
+            known++;
             if (kind.equals("1000")) {
                 clusters.add(new double[]{lat, lon});
                 continue;
             }
-            if (!kind.equals("ts") && !kind.matches("[0-7]")) continue;
             if (NoWarnZones.contains(lat, lon)) continue;
             String limit = p.optString("vmax", "").trim();
             boolean red = kind.equals("2") || limit.equalsIgnoreCase("rot");
@@ -254,6 +273,7 @@ final class BlitzerLive {
             out.add(new int[]{(int) Math.round(lat * 1e6), (int) Math.round(lon * 1e6),
                     kmh <= 150 ? kmh : 0, red ? RED_LIGHT : TEMPORARY, RadarExtras.BLITZER, -1});
         }
+        if (pois != null && pois.length() > 0 && known == 0) throw new java.io.IOException("unknown cameras");
     }
 
     private static List<int[]> distinct(List<int[]> rows) {

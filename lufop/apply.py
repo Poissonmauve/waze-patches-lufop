@@ -1,4 +1,4 @@
-"""Adds Lufop and Blitzer.de live to a checkout of Forsigh/waze-patches (argument: its folder).
+"""Adds Lufop and Blitzer.de live to a checkout of Forsigh/waze-patches (arguments: its folder, our version).
 
 Copies our Java files next to Forsigh's speed cameras, adds the Morphe row of the Lufop import, and changes the
 lines of Forsigh's code listed in EDITS. Each of them must be found exactly once: otherwise nothing is written,
@@ -12,10 +12,20 @@ here = pathlib.Path(__file__).parent
 up = pathlib.Path(sys.argv[1])
 app = up / "extensions/waze/audio-apps/src/main/java/io/github/forsigh/waze/extension/audioapps"
 kotlin = up / "patches/src/main/kotlin/io/github/forsigh/waze"
-SETTINGS = "io.github.forsigh.waze.extension.audioapps.radars.BlitzerSettings"
+RADARS = "io.github.forsigh.waze.extension.audioapps.radars."
+REPO = "https://github.com/Poissonmauve/waze-patches-lufop"
 
-# file, what it is for, Forsigh's line (regular expression), ours
+# file (from the extension's code, or from the top with a / first), what it is for, Forsigh's line (regular
+# expression), ours
 EDITS = [
+    ("/patches/build.gradle.kts", "bundle: a name of its own in Morphe Manager",
+     r'name = "Forsigh Waze Patches"', 'name = "Forsigh + Lufop + Blitzer.de"'),
+    ("/patches/build.gradle.kts", "bundle: what it is",
+     r'description = "Morphe patches for Waze\."', 'description = "Forsigh\'s patches for Waze, with Lufop and Blitzer.de cameras."'),
+    ("/patches/build.gradle.kts", "bundle: where it comes from",
+     r'source = "https://github\.com/Forsigh/waze-patches\.git"', f'source = "{REPO}.git"'),
+    ("/patches/build.gradle.kts", "bundle: by whom", r'author = "Forsigh"', 'author = "Forsigh, Poissonmauve"'),
+
     ("radars/Radars.java", "cameras: Lufop's and Blitzer.de's join Radarbot's",
      r"^( *)rb = new HashMap<>\(rbRows\);\n", r"\g<0>\1BlitzerLive.addTo(rb);\n\1LufopImportActivity.addTo(rb);\n"),
     ("radars/Radars.java", "cameras: Lufop's are enough at start-up",
@@ -27,9 +37,15 @@ EDITS = [
     ("radars/Radars.java", "Blitzer.de: first position before the satellites are found",
      r"^( *)lm\.requestLocationUpdates\(p, 1000, 0, l, Looper\.getMainLooper\(\)\);\n",
      r"\g<0>\1BlitzerLive.begin(lm);\n"),
-    ("settings/ForsighSettingsActivity.java", "Blitzer.de: its row in Forsigh Patches -> Alerts",
+    ("settings/ForsighSettingsActivity.java", "settings: a row for each source in Forsigh Patches -> Alerts",
      r'^( *)(list\.addView\(|addRow\("alerts", )unitsRow\(\)\);\n',
-     rf'\g<0>\1\2linkRow("Blitzer.de", {SETTINGS}.summary(),\n\1        {SETTINGS}.opener(this)));\n'),
+     r"\g<0>" + "".join(rf'\1\2linkRow("{title}", {RADARS}{summary}, {RADARS}{opener}(this)));\n' for title, summary, opener in (
+         ("Radarbot", "SourceRows.radarbot()", "SourceRows.radarbotOpener"),
+         ("Lufop", "SourceRows.lufop()", "SourceRows.lufopOpener"),
+         ("Blitzer.de", "BlitzerSettings.summary()", "BlitzerSettings.opener")))),
+    ("radars/Radars.java", "settings: the rows count the cameras", r"private static int\[\]\[\] cams =", "static volatile int[][] cams ="),
+    ("settings/ForsighSettingsActivity.java", "settings: problems are reported here, not to Forsigh",
+     r'"https://github\.com/Forsigh/waze-patches/issues"', f'"{REPO}/issues"'),
 
     ("radars/Radars.java", "alert: the road's limit when the camera has none",
      r"private static void show\(int\[\] cam, (int distance, float speedMs, int warn, boolean fresh\) \{\n)",
@@ -88,9 +104,17 @@ for key in ("api", "agent", "referer"):
         fail(["blitzer.txt: unexpected " + key])
     fill[key.upper()] = request[key]
 
+if len(sys.argv) > 2:
+    version = sys.argv[2]
+    EDITS += [
+        ("/gradle.properties", "bundle: our version", r"^version *=.*", "version = " + version),
+        ("/patches/src/main/kotlin/io/github/forsigh/waze/Version.kt", "Waze: both versions in its settings",
+         r'VALUE = "([^"]+)"', rf'VALUE = "{version} · Forsigh \1"'),
+    ]
+
 out, missing = {}, []
 for name, what, old, new in EDITS:
-    path = app / name
+    path = up / name[1:] if name[0] == "/" else app / name
     code = out.get(path) or (path.read_text(encoding="utf-8") if path.exists() else "")
     out[path], n = re.subn(old, new, code, flags=re.M)
     if n != 1:

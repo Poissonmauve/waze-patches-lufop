@@ -1,35 +1,66 @@
-# Waze patches Forsigh + Lufop + Blitzer.de
+# Forsigh + Lufop + Blitzer.de: every speed camera inside Waze
 
-Les patchs [Forsigh](https://github.com/Forsigh/waze-patches) (radars Radarbot compris), plus :
+**[Français](README.fr.md)** · [Changelog](CHANGELOG.md) · [Report a problem](../../issues/new/choose)
 
-- **Lufop** : l'import des zones de danger. Télécharger le zip « Zones de danger EU ASC » sur lufop.net et
-  l'ouvrir avec Waze.
-- **Blitzer.de** : les radars mobiles en direct, avec la même méthode que
-  [morphe-googlemaps-blitzer](https://github.com/v1rtu0s/morphe-googlemaps-blitzer).
+[Forsigh's patches for Waze](https://github.com/Forsigh/waze-patches), with two more camera sources, all on Waze's
+own map and with the same alerts:
 
-Les radars Radarbot ne sont jamais modifiés : Lufop et Blitzer.de ajoutent seulement ceux qui manquent.
+| Source | What it brings | Live? |
+|---|---|---|
+| **Waze** | its drivers' reports, untouched | yes |
+| **Blitzer.de** | mobile cameras reported now, refreshed every 4 minutes on the road | yes |
+| **Radarbot** (through Forsigh) | fixed cameras and usual mobile spots, lists updated almost daily | no |
+| **Lufop** | danger zones, from a file you import | no |
 
-Les alertes sont les mêmes pour tous, quels que soient la source et le type de radar :
+One camera per place: Radarbot's are never changed, a live camera goes before a Lufop zone.
 
-- un bip à l'approche, avec la carte d'alerte (type, limite, distance, source) ;
-- au-dessus de la limite, des bips de plus en plus rapprochés : toutes les 3 s, toutes les 2 s à 500 m, chaque
-  seconde à 200 m. Ils s'arrêtent dès qu'on ralentit ou que le radar est passé. Sans limite connue pour le radar,
-  c'est celle de la route dans Waze qui compte (patch « Driving assistant » nécessaire).
+**Alerts, the same for every source and every kind of camera:** one beep and a card (kind, limit, distance, source) when
+you get near. Over the limit, beeps every 3 seconds, every 2 from 500 m, every second from 200 m, until you slow down
+or pass it. When the camera's own limit is not known, the road's limit in Waze counts.
 
-Source Morphe Manager : patch sources **+** → **Remote** → l'adresse de ce dépôt.
+## Install
 
-## Pays où Blitzer.de est en pause
+1. In [Morphe Manager](https://morphe.software), add this source:
+   **[one tap from the phone](https://morphe.software/add-source?github=Poissonmauve/waze-patches-lufop)**, or
+   Sources → **+** → Remote → `https://github.com/Poissonmauve/waze-patches-lufop`.
+2. If you already have Forsigh's own source, turn it off for Waze: this one contains all of its patches.
+3. Patch Waze (version recommended by Morphe) with at least **Speed cameras**, **Lufop danger zones** and **Driving
+   assistant** (it knows the road's limit).
+4. In Waze: Settings → **Forsigh Patches** → **Alerts**. Three rows, Radarbot, Lufop and Blitzer.de, say how many cameras
+   each one has and how fresh they are. Tap **Lufop** to import its file.
 
-Avertir un conducteur des contrôles de vitesse est interdit dans certains pays, dont la Suisse (art. 98a LCR).
-Blitzer.de s'y met en pause : la liste est dans [`lufop/exceptions.txt`](lufop/exceptions.txt), le seul fichier à
-modifier pour la changer. Chacun répond de l'usage qu'il fait du patch et des modifications qu'il y apporte. D'autres pays s'ajoutent dans Waze : Réglages →
-Forsigh Patches → Alerts → Blitzer.de. Radarbot et Lufop ne sont pas filtrés par pays : la loi s'y applique aussi.
+Morphe Manager tells you when there is an update. The "Pre-release" switch of the source gives Forsigh's newest version
+at once; without it, a version comes after three quiet days.
 
-## Mises à jour
+## Before you drive
 
-Toutes les 6 heures, une action prend la version la plus récente de Forsigh (stable ou dev) ainsi que l'adresse et
-les en-têtes Blitzer.de de l'autre projet, compile, teste et publie ; Morphe Manager propose alors la mise à jour.
-Le test ([`lufop/test`](lufop/test)) roule vers chaque type de radar de chaque source, compte les bips et passe par
-chaque pays. C'est tout ou rien : au moindre problème, rien n'est publié et un ticket explique pourquoi.
+**Warning drivers of speed checks is illegal in some countries**, at least Switzerland, Liechtenstein, Germany, France,
+Ireland, Cyprus, Slovakia and North Macedonia (checked in December 2026; laws change). To pause Blitzer.de in a country,
+write its code in Waze: Forsigh Patches → Alerts → Blitzer.de (`CH DE FR`, or `ALL` to switch it off). The countries paused
+from the start are in [`lufop/exceptions.txt`](lufop/exceptions.txt); **an empty list means none is**. Radarbot and Lufop are
+not filtered by country. You answer for the use you make of all this.
 
-GPLv3, comme les projets d'origine.
+Cameras can be missing, moved or wrong. The sign on the road is what counts. Set everything up before you leave.
+
+## When something breaks
+
+| What | How you know |
+|---|---|
+| A source stops working | its row in Forsigh Patches → Alerts says so (⚠), and an issue opens here |
+| Forsigh's code changes, or a test fails | nothing is published, you keep the last good version, an issue opens here |
+| An update is bad | install an older one from [Releases](../../releases): Morphe Manager → Sources → + → Local |
+
+## Privacy
+
+Blitzer.de receives the area around you, rounded to about 5 km, never your exact position, and nothing at all in a paused
+country. Radarbot's server only sees which country's list is asked for. This project has no server and collects nothing.
+
+## How it is made
+
+Every 6 hours, a [GitHub action](.github/workflows/build.yml) takes Forsigh, applies [our changes](lufop/apply.py), builds,
+[drives past every kind of camera](lufop/test/Checks.java) from every source counting the beeps, and publishes only if all of it
+passes. [Another one](.github/workflows/health.yml) checks that the real servers still answer. To take part:
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+GPLv3, like the projects it comes from ([credits](CREDITS.md)). Not affiliated with Waze, Google, Radarbot, Lufop, Blitzer.de
+or Morphe; their names only say what this works with.

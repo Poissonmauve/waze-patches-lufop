@@ -1,20 +1,64 @@
-"""Prints which Forsigh branch to build: the one with the newest version, "main" (stable) or "dev".
+"""Which Forsigh version each channel gets: prints "stable <commit> <version>" and "dev <commit> <version>".
 
-Arguments: the gradle.properties of main, then of dev. 0.30.80 is newer than 0.30.80-dev.4, which is
-newer than 0.30.79. Falls back to main when dev's version cannot be read.
+dev is always Forsigh's newest version, stable or not. stable waits until a version has proved itself: out for
+3 days, and not replaced within a day unless it is one of Forsigh's own stable releases. It never goes back to
+an older version than the one it has.
+
+Arguments: a full clone of Forsigh/waze-patches, the version stable has now ("" for none), then "now" to give
+stable the newest one at once, or "hold" to leave it where it is.
 """
-import re, sys
+import re, subprocess, sys, time
+
+DAY = 86400
 
 
-def version(path):
-    try:
-        m = re.search(r"^version *= *(\d+(?:\.\d+)*)(?:-[A-Za-z]+\.?(\d+)?)?\s*$", open(path).read(), re.M)
-    except OSError:
-        m = None
+def key(version):
+    """0.30.80 is newer than 0.30.80-dev.4, which is newer than 0.30.79. () for anything else."""
+    m = re.fullmatch(r"(\d+(?:\.\d+)*)(?:-[A-Za-z]+\.?(\d+)?)?", version)
     if not m:
         return ()
-    pre = "-" in m.group(0)
-    return tuple(int(n) for n in m.group(1).split(".")), 0 if pre else 1, int(m.group(2) or 0)
+    return tuple(int(n) for n in m.group(1).split(".")), "-" not in version, int(m.group(2) or 0)
 
 
-print("dev" if version(sys.argv[2]) > version(sys.argv[1]) else "main")
+def choose(history, current, now, mode=""):
+    """history: version -> (commit, first seen, replaced at or None). Returns the versions for stable and dev."""
+    newest = max(history, key=key)
+    if mode == "now" or not history:
+        return newest, newest
+
+    def proved(v):
+        _, since, until = history[v]
+        return now - since >= 3 * DAY and ("-" not in v or (until or now) - since >= DAY)
+
+    if mode == "hold" and current in history:
+        return current, newest
+    settled = max((v for v in history if proved(v)), key=key, default=None)
+    if current in history:
+        return (settled if settled and key(settled) > key(current) else current), newest
+    return settled or newest, newest
+
+
+def read(clone):
+    def git(*args):
+        return subprocess.run(["git", "-C", clone, *args], check=True, capture_output=True, text=True).stdout
+
+    history = {}
+    for branch in ("origin/dev", "origin/main"):
+        found = []  # oldest first: commit, time, version
+        for line in reversed(git("log", "-n", "200", "--format=%H %ct", branch, "--", "gradle.properties").splitlines()):
+            commit, at = line.split()
+            m = re.search(r"^version *= *(\S+)", git("show", commit + ":gradle.properties"), re.M)
+            if m and key(m.group(1)) and (not found or found[-1][2] != m.group(1)):
+                found.append((commit, int(at), m.group(1)))
+        for i, (commit, at, version) in enumerate(found):
+            after = found[i + 1] if i + 1 < len(found) else None
+            # the last commit that still has this version, with its late fixes
+            last = git("rev-parse", (after[0] + "^") if after else branch).strip()
+            history[version] = (last, at, after[1] if after else None)
+    return history
+
+
+if __name__ == "__main__":
+    versions = read(sys.argv[1])
+    for channel, v in zip(("stable", "dev"), choose(versions, sys.argv[2], time.time(), *sys.argv[3:4])):
+        print(channel, versions[v][0], v)

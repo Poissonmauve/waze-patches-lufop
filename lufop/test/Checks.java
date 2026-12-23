@@ -8,18 +8,26 @@ import android.os.SystemClock;
 
 import com.sun.net.httpserver.HttpServer;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import io.github.forsigh.waze.extension.audioapps.drive.Sound;
 import io.github.forsigh.waze.extension.audioapps.drive.Speedo;
@@ -192,6 +200,60 @@ public class Checks {
                 && RadarExtras.name(cam(0, 0, "F", RadarExtras.LUFOP)).equals("Lufop"));
     }
 
+    // --- Lufop ---
+
+    static byte[] zip(String... namesAndLines) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(out)) {
+            for (int i = 0; i < namesAndLines.length; i += 2) {
+                z.putNextEntry(new ZipEntry("Zones/" + namesAndLines[i]));
+                z.write(namesAndLines[i + 1].getBytes("ISO-8859-1"));
+            }
+        }
+        return out.toByteArray();
+    }
+
+    static int load(byte[] file) throws Exception {
+        return LufopImportActivity.importZip(Contexts.app(), new ByteArrayInputStream(file), new TreeMap<>());
+    }
+
+    static void lufop() throws Exception {
+        check("Lufop row: says what to do when empty", SourceRows.lufop().startsWith("Nothing imported"));
+        int n = load(zip("FRFixeFR50.asc", "2.1, 48.1, \"a\"\n2.2, 48.2, \"b, c\"\r\nrubbish\n0,0,\"zero\"\n999,999,\"far\"\n",
+                "CHMobile.asc", "6.6, 46.5, \"\u00e9\"\n", "FRFeuRouge.asc", "2.3, 48.3, \"r\"\n", "FRFixePoidsLourd80.asc", "2.4, 48.4, \"truck\"\n",
+                "readme.txt", "1,1,1\n"));
+        set(LufopImportActivity.class, "rows", null);
+        ((Map<?, ?>) get(Radars.class, "rbRows")).clear();
+        set(BlitzerLive.class, "points", Collections.emptyList());
+        Radars.rebuild();
+        String all = Arrays.deepToString(merged());
+        check("Lufop zip: limits, kinds, no trucks, no rubbish", n == 4 && merged().length == 4
+                && all.contains("[48100000, 2100000, 50, " + type("F") + ", 2, -1]")
+                && all.contains("[46500000, 6600000, 0, " + type("ME") + ", 2, -1]") && all.contains(", 0, " + type("S") + ", 2"));
+        check("Lufop row: counts and dates", SourceRows.lufop().startsWith("4 zones, imported "));
+        byte[] good = zip("FRFixeFR50.asc", "2.1, 48.1, \"a\"\n");
+        int none = load("not a zip".getBytes()), empty = load(zip("readme.txt", "hello"));
+        boolean refused = false;
+        try {
+            load(Arrays.copyOf(zip("FRFixeFR50.asc", new String(new char[9000]).replace("\0", "2.1, 48.1, \"a\"\n")), 200));
+        } catch (java.io.IOException cut) {
+            refused = true;
+        }
+        set(LufopImportActivity.class, "rows", null);
+        Radars.rebuild();
+        check("Lufop: a wrong or cut file changes nothing", none == 0 && empty == 0 && refused && merged().length == 4);
+        check("Lufop: a new file replaces the old one", load(good) == 1);
+        LufopImportActivity.file(Contexts.app()).setLastModified(System.currentTimeMillis() - 200L * 24 * 3600_000);
+        check("Lufop row: an old file is pointed out", SourceRows.lufop().startsWith("\u26a0"));
+        LufopImportActivity.file(Contexts.app()).delete();
+
+        PREFS.put("rb_ts_fr", System.currentTimeMillis());
+        cameras(cam(0, 50, "F", 1), cam(500, 50, "F", 0));
+        boolean fresh = SourceRows.radarbot().startsWith("2 cameras") && SourceRows.radarbot().endsWith("(FR)");
+        PREFS.put("rb_ts_fr", System.currentTimeMillis() - 20L * 24 * 3600_000);
+        check("Radarbot row: counts, and warns after two weeks without news", fresh && SourceRows.radarbot().startsWith("\u26a0"));
+    }
+
     // --- Blitzer.de ---
 
     static final Object[][] CITIES = {
@@ -201,13 +263,19 @@ public class Checks {
             {"NL", 52.20, 5.50}, {"SE", 59.30, 15.00}, {"", 34.02, -6.84},
     };
     static int asked, answer = 200;
+    static String odd;
     static String agent, referer;
 
     static void fix(double lat, double lon) throws Exception {
+        fix(lat, lon, 20);
+    }
+
+    static void fix(double lat, double lon, float speed) throws Exception {
         Location l = new Location("gps");
         l.setLatitude(lat);
         l.setLongitude(lon);
         l.setAccuracy(5);
+        l.setSpeed(speed);
         BlitzerLive.onFix(l);
         AtomicBoolean busy = (AtomicBoolean) get(BlitzerLive.class, "BUSY");
         for (int i = 0; i < 300 && busy.get(); i++) Thread.sleep(10);
@@ -236,6 +304,7 @@ public class Checks {
             String at = "\"lat\":\"" + lat + "\",\"lng\":" + lon;
             byte[] r = (q[1].equals("z=15") ? "{\"pois\":[{\"lat\":" + (lat + 0.01) + ",\"lng\":" + lon + ",\"type\":\"0\",\"vmax\":\"?\"}]}"
                     : "{\"pois\":[{" + at + ",\"type\":\"1\",\"vmax\":\"50\"},{" + at + ",\"type\":1000,\"vmax\":\"0\"},{" + at + ",\"type\":\"vwd\"},{}]}").getBytes();
+            if (odd != null) r = odd.getBytes();
             x.sendResponseHeaders(answer, r.length);
             x.getResponseBody().write(r);
             x.close();
@@ -254,6 +323,27 @@ public class Checks {
             check("same headers as the project it follows", agent.startsWith("Mozilla/5.0 (Linux; Android") && referer.startsWith("https://www.blitzer.de/"));
             live(free);
             check("status: cameras around", BlitzerLive.status().startsWith("2 "));
+            int standing = asked;
+            SystemClock.now += 10 * 60_000;
+            fix((double) free[1], (double) free[2], 0);
+            check("standing still: the server is left alone", asked == standing);
+            SystemClock.now += 6 * 60_000;
+            fix((double) free[1], (double) free[2], 0);
+            check("standing still for long: refreshed all the same", asked > standing);
+            for (String s : new String[]{"{\"cameras\":[]}", "<html>", "{\"pois\":[{\"lat\":1,\"lng\":1,\"type\":\"new\"}]}", ""}) {
+                odd = s;
+                SystemClock.now += 5 * 60_000;
+                fix((double) free[1], (double) free[2]);
+                check("an answer it cannot read (" + s + ") is said, not shown as 0 cameras",
+                        merged().length == 2 && BlitzerLive.status().startsWith("No answer"));
+            }
+            odd = "{\"grid\":[],\"message\":\"\",\"pois\":null}";
+            SystemClock.now += 5 * 60_000;
+            fix((double) free[1], (double) free[2]);
+            check("nothing around is not a breakdown", merged().length == 0 && BlitzerLive.status().startsWith("0 "));
+            odd = null;
+            SystemClock.now += 5 * 60_000;
+            fix((double) free[1], (double) free[2]);
             answer = 500;
             SystemClock.now += 5 * 60_000;
             fix((double) free[1], (double) free[2]);
@@ -287,7 +377,8 @@ public class Checks {
 
     public static void main(String[] args) throws Exception {
         final SharedPreferences prefs = (SharedPreferences) Proxy.newProxyInstance(Checks.class.getClassLoader(),
-                new Class<?>[]{SharedPreferences.class}, (p, m, a) -> PREFS.getOrDefault(a[0], a.length > 1 ? a[1] : null));
+                new Class<?>[]{SharedPreferences.class}, (p, m, a) -> m.getName().equals("getAll") ? PREFS : PREFS.getOrDefault(a[0], a.length > 1 ? a[1] : null));
+        final File files = Files.createTempDirectory("checks").toFile();
         PREFS.put("radars_on", true);
         android.app.AppGlobals.app = new ContextWrapper(null) {
             @Override
@@ -296,10 +387,17 @@ public class Checks {
             }
 
             @Override
+            public File getDir(String name, int mode) {
+                return files;
+            }
+
+            @Override
             public Context getApplicationContext() {
                 return this;
             }
         };
+        Locale.setDefault(Locale.ENGLISH);
+        lufop();
         merge();
         alerts();
         blitzer();

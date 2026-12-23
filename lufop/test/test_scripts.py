@@ -1,0 +1,77 @@
+"""Tests of pick.py, changelog.py and health.py. Run: python3 -m unittest discover lufop/test"""
+import datetime, pathlib, sys, unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
+import changelog, health, pick
+
+D = pick.DAY
+
+
+class Pick(unittest.TestCase):
+    H = {"0.30.79": ("a", 0, 60), "0.30.80-dev.1": ("b", 60, 2 * D), "0.30.80-dev.2": ("c", 2 * D, 2 * D + 3600),
+         "0.30.80-dev.3": ("d", 2 * D + 3600, None)}
+
+    def test_order(self):
+        self.assertEqual(sorted(["0.30.80", "0.30.80-dev.10", "0.30.9", "0.30.80-dev.9", "1.0"], key=pick.key),
+                         ["0.30.9", "0.30.80-dev.9", "0.30.80-dev.10", "0.30.80", "1.0"])
+
+    def test_stable_waits(self):
+        self.assertEqual(pick.choose(self.H, "0.30.79", 3 * D), ("0.30.79", "0.30.80-dev.3"))
+        self.assertEqual(pick.choose(self.H, "0.30.79", 3 * D + 60), ("0.30.80-dev.1", "0.30.80-dev.3"))
+
+    def test_quickly_replaced_is_skipped(self):
+        self.assertEqual(pick.choose(self.H, "0.30.80-dev.1", 5 * D + 1800)[0], "0.30.80-dev.1")
+        self.assertEqual(pick.choose(self.H, "0.30.80-dev.1", 5 * D + 3600)[0], "0.30.80-dev.3")
+
+    def test_forsigh_stable_counts_even_if_replaced(self):
+        self.assertEqual(pick.choose(self.H, "", 3 * D)[0], "0.30.79")
+
+    def test_never_back(self):
+        self.assertEqual(pick.choose(self.H, "0.30.80-dev.3", 3 * D + 60)[0], "0.30.80-dev.3")
+
+    def test_now_and_hold(self):
+        self.assertEqual(pick.choose(self.H, "0.30.79", 3 * D, "now")[0], "0.30.80-dev.3")
+        self.assertEqual(pick.choose(self.H, "0.30.79", 99 * D, "hold"), ("0.30.79", "0.30.80-dev.3"))
+
+    def test_version_gone(self):
+        self.assertEqual(pick.choose(self.H, "0.30.70", 3 * D + 60)[0], "0.30.80-dev.1")
+
+
+class Changelog(unittest.TestCase):
+    def test_entry(self):
+        text = changelog.entry("1.0.3", "https://x/1", "2026-12-23", "0.30.81", "0.30.80",
+                               "Beeps\n\nfeat: a\nfeat(map): b\nfix: c\nchore: d\n", "CH DE", "CH")
+        self.assertTrue(text.startswith("# [1.0.3](https://x/1) (2026-12-23)\n\n### Features\n\n* a\n* b\n\n### Bug Fixes\n\n* c\n\n### Other"))
+        self.assertIn("paused by default in: CH DE", text)
+        self.assertIn("Forsigh 0.30.81 (was 0.30.80)", text)
+        self.assertNotIn("* d", text)
+
+    def test_nothing_new(self):
+        self.assertIn("Rebuilt on Forsigh 1", changelog.entry("2", "u", "d", "1", "1", "", "x", "x"))
+
+    def test_countries(self):
+        self.assertEqual(changelog.countries("# CH is a note\nde, CH # x\n"), "CH DE")
+        self.assertEqual(changelog.countries("# none\n"), "no country")
+
+
+class Health(unittest.TestCase):
+    def test_blitzer(self):
+        self.assertEqual(health.read_blitzer('{"pois":null}'), ([], []))
+        c, g = health.read_blitzer('{"pois":[{"lat":"1","lng":2,"type":"1","vmax":"50"},{"lat":1,"lng":2,"type":1000}]}')
+        self.assertEqual((len(c), len(g)), (1, 1))
+        for bad in ("<html>", "{}", '{"pois":[{"lat":1,"lng":2,"type":"new"}]}', '{"pois":[{"type":"1"}]}'):
+            with self.assertRaises((ValueError, KeyError)):
+                health.read_blitzer(bad)
+
+    def test_radarbot(self):
+        def body(day, line):
+            return bytes((b + 16) & 255 for b in ("CH;1;" + day + ";200;SI\n" + (line + "\n") * 200).encode())
+        good, today = "1;46.89;7.34;C;0;A12;2;1;204;5", datetime.date(2026, 12, 23)
+        self.assertIn("200 cameras", health.read_radarbot("ch", body("22/12/2026", good), today))
+        for b in (body("22/10/2026", good), body("22/12/2026", "1;x"), b"<Error>"):
+            with self.assertRaises(ValueError):
+                health.read_radarbot("ch", b, today)
+
+
+if __name__ == "__main__":
+    unittest.main()

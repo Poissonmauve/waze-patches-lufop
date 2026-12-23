@@ -64,15 +64,15 @@ public final class BlitzerSettings {
     private static void open(final Activity activity) {
         final EditText field = new EditText(activity);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        field.setHint("IT AT ES");
+        field.setHint("CH DE FR");
         field.setText(join(chosen(activity)));
         new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Blitzer.de")
                 .setMessage(BlitzerLive.status() + ".\n\n"
                         + (NoWarnZones.COUNTRIES.isEmpty() ? "" : text("Always paused in: ", "Toujours en pause : ")
                         + NoWarnZones.COUNTRIES + "\n\n")
-                        + text("Also pause in (country codes, ALL to switch off):",
-                        "Suspendre aussi dans (codes des pays, ALL pour tout couper) :"))
+                        + text("In some countries, such as Switzerland, Germany or France, using speed-camera warnings on the road is illegal: pause them there.\n\nPause in (country codes, ALL to switch off):",
+                        "Dans certains pays, comme la Suisse, l'Allemagne ou la France, utiliser des alertes de radars sur la route est interdit : mets-les en pause là-bas.\n\nMettre en pause dans (codes des pays, ALL pour tout couper) :"))
                 .setView(field)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {

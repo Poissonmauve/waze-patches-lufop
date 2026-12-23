@@ -29,8 +29,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Imports a Lufop "Zones de danger EU ASC" zip: open the zip with Waze (or share it to Waze) and its
- * points are added to the speed-camera map and alerts, next to Radarbot's.
+ * Imports a Lufop "Zones de danger EU ASC" zip: choose it from the Lufop row ({@link SourceRows}), open it
+ * with Waze or share it to Waze, and its points are added to the speed-camera map and alerts, next to Radarbot's.
  *
  * Every .asc file in the zip is one category of one country, named like FRFixeFR50.asc
  * (country, category, limit); each line is {@code lon, lat, "label"}.
@@ -42,6 +42,8 @@ import java.util.zip.ZipInputStream;
 public final class LufopImportActivity extends Activity {
     private static final String TAG = "ForsighLufop";
     static final String CACHE = "lufop.txt";
+    /** Started from the settings row: ask for the file first. */
+    static final String PICK = "io.github.forsigh.lufop.PICK";
 
     /** The imported points, read once from lufop.txt; null until read. */
     private static List<int[]> rows;
@@ -53,9 +55,13 @@ public final class LufopImportActivity extends Activity {
      * limit or position: Lufop only adds the cameras Radarbot does not have.
      */
     public static void addTo(Map<String, List<int[]>> rb) {
-        List<int[]> extra = notIn(rows(), rb.values());
-        if (!extra.isEmpty()) rb.put("lufop", extra);
-        Log.i(TAG, "lufop: " + extra.size() + " points added, Radarbot rows untouched");
+        try {
+            List<int[]> extra = notIn(rows(), rb.values());
+            if (!extra.isEmpty()) rb.put("lufop", extra);
+            Log.i(TAG, "lufop: " + extra.size() + " points added, Radarbot rows untouched");
+        } catch (Throwable t) { // never at the expense of Radarbot's cameras, or of Waze
+            Log.w(TAG, "lufop left out", t);
+        }
     }
 
     /** Whether there is anything to show before (or without) Radarbot's own data. */
@@ -112,9 +118,7 @@ public final class LufopImportActivity extends Activity {
         if (rows != null) return rows;
         List<int[]> out = new ArrayList<>();
         try {
-            Context app = (Context) Class.forName("android.app.ActivityThread")
-                    .getMethod("currentApplication").invoke(null);
-            File f = file(app);
+            File f = file(Contexts.app());
             if (f.length() > 0) {
                 try (BufferedReader r = new BufferedReader(new InputStreamReader(
                         new java.io.FileInputStream(f), StandardCharsets.UTF_8))) {
@@ -151,27 +155,51 @@ public final class LufopImportActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        final Uri uri = uriOf(getIntent());
+        if (!PICK.equals(getIntent().getAction())) {
+            read(uriOf(getIntent()));
+        } else if (state == null) {
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("*/*")
+                        .addCategory(Intent.CATEGORY_OPENABLE), 1);
+            } catch (Throwable t) {
+                read(null);
+            }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (result == RESULT_OK && data != null) read(data.getData());
+        else finish();
+    }
+
+    private void read(Uri uri) {
         final Context app = getApplicationContext();
-        if (uri == null) {
-            toast(app, "Lufop : aucun fichier reçu");
+        final InputStream zip;
+        try { // here and not in the thread: the right to read the file ends with this activity
+            zip = getContentResolver().openInputStream(uri);
+        } catch (Throwable t) {
+            toast(app, BlitzerSettings.text("Lufop: no file received", "Lufop : aucun fichier reçu"));
             finish();
             return;
         }
+        toast(app, BlitzerSettings.text("Lufop: reading the file…", "Lufop : lecture du fichier…"));
         new Thread(new Runnable() {
             @Override
             public void run() {
                 String message;
                 try {
                     TreeMap<String, Integer> perCountry = new TreeMap<>();
-                    int n = importZip(app, uri, perCountry);
+                    int n = importZip(app, zip, perCountry);
                     message = n == 0
-                            ? "Lufop : aucun radar trouvé dans ce fichier (zip ASC attendu)"
-                            : "Lufop : " + n + " radars ajoutés " + perCountry.keySet();
+                            ? BlitzerSettings.text("Lufop: no cameras in this file. It takes the zip \"Zones de danger EU ASC\".",
+                            "Lufop : aucun radar dans ce fichier. Il faut le zip « Zones de danger EU ASC ».")
+                            : "Lufop: " + n + BlitzerSettings.text(" zones imported ", " zones importées ") + perCountry.keySet();
                     if (n > 0) reload();
                 } catch (Throwable t) {
                     Log.w(TAG, "import failed", t);
-                    message = "Lufop : import impossible (" + t.getClass().getSimpleName() + ")";
+                    message = BlitzerSettings.text("Lufop: the file could not be read (", "Lufop : fichier illisible (")
+                            + t.getClass().getSimpleName() + ")";
                 }
                 toast(app, message);
             }
@@ -188,7 +216,7 @@ public final class LufopImportActivity extends Activity {
         return intent.getData();
     }
 
-    private static void toast(final Context context, final String text) {
+    static void toast(final Context context, final String text) {
         new Handler(Looper.getMainLooper()).post(new Runnable() {
             @Override
             public void run() {
@@ -198,12 +226,11 @@ public final class LufopImportActivity extends Activity {
     }
 
     /** Reads the zip, writes lufop.txt, returns the number of points kept. */
-    static int importZip(Context context, Uri uri, TreeMap<String, Integer> perCountry) throws Exception {
+    static int importZip(Context context, InputStream raw, TreeMap<String, Integer> perCountry) throws Exception {
         File out = file(context);
         File tmp = new File(out.getPath() + ".tmp");
         int kept = 0;
-        try (InputStream raw = context.getContentResolver().openInputStream(uri);
-             ZipInputStream zip = new ZipInputStream(raw);
+        try (ZipInputStream zip = new ZipInputStream(raw);
              Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
             ZipEntry e;
             while ((e = zip.getNextEntry()) != null && kept < MAX_POINTS) {
