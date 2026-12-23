@@ -38,6 +38,11 @@ def choose(history, current, now, mode=""):
     return settled or newest, newest
 
 
+def reset(found):
+    """Where the numbers last started again from lower: versions from before that are not newer ones."""
+    return max((i for i in range(1, len(found)) if key(found[i][2]) < key(found[i - 1][2])), default=0)
+
+
 def read(clone):
     def git(*args):
         return subprocess.run(["git", "-C", clone, *args], check=True, capture_output=True, text=True).stdout
@@ -50,6 +55,7 @@ def read(clone):
             m = re.search(r"^version *= *(\S+)", git("show", commit + ":gradle.properties"), re.M)
             if m and key(m.group(1)) and (not found or found[-1][2] != m.group(1)):
                 found.append((commit, int(at), m.group(1)))
+        found = found[reset(found):]
         for i, (commit, at, version) in enumerate(found):
             after = found[i + 1] if i + 1 < len(found) else None
             # the last commit that still has this version, with its late fixes

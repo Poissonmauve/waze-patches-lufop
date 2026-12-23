@@ -121,7 +121,8 @@ for name, what, old, new in EDITS:
         missing.append(f"{name}: {what} (found {n} times)")
 
 # The Morphe row works on the same Waze versions as Forsigh's speed cameras.
-compat = re.search(r"compatibleWith\((\w+)\)", (kotlin / "RadarbotPatch.kt").read_text(encoding="utf-8"))
+radarbot = kotlin / "RadarbotPatch.kt"
+compat = re.search(r"compatibleWith\((\w+)\)", radarbot.read_text(encoding="utf-8") if radarbot.exists() else "")
 if not compat:
     missing.append("RadarbotPatch.kt: compatibleWith(...)")
 if missing:

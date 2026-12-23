@@ -33,6 +33,11 @@ class Pick(unittest.TestCase):
         self.assertEqual(pick.choose(self.H, "0.30.79", 3 * D, "now")[0], "0.30.80-dev.3")
         self.assertEqual(pick.choose(self.H, "0.30.79", 99 * D, "hold"), ("0.30.79", "0.30.80-dev.3"))
 
+    def test_numbers_started_again(self):
+        found = [("a", 0, "1.6.0"), ("b", 1, "1.7.0"), ("c", 2, "0.1.0"), ("d", 3, "0.2.0-dev.1"), ("e", 4, "0.2.0")]
+        self.assertEqual(pick.reset(found), 2)
+        self.assertEqual(pick.reset(found[2:]), 0)
+
     def test_version_gone(self):
         self.assertEqual(pick.choose(self.H, "0.30.70", 3 * D + 60)[0], "0.30.80-dev.1")
 
