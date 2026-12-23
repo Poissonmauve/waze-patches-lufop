@@ -1,0 +1,73 @@
+package io.github.forsigh.waze.extension.audioapps.radars;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import io.github.forsigh.waze.extension.audioapps.drive.Speedo;
+
+/** What Forsigh's alerts and map need to know about the added cameras. Called from the lines apply.py changes. */
+final class RadarExtras {
+    /** Field 4 of a row says where it comes from. Radarbot's are 0 or 1 (how precise the position is). */
+    static final int LUFOP = 2, BLITZER = 3;
+
+    /** The row of the last alert, when its limit is the road's and not its own. */
+    private static int[] lent;
+
+    private RadarExtras() {
+    }
+
+    static String name(int[] cam) {
+        return cam[4] == LUFOP ? "Lufop" : cam[4] == BLITZER ? "Blitzer.de" : Radars.isWazeOnly(cam) ? "Waze" : "Radarbot";
+    }
+
+    /** A source line of Forsigh's ("Radarbot · ..."), with the right name. */
+    static String source(int[] cam, String line) {
+        return line.replace("Radarbot", name(cam));
+    }
+
+    // --- alerts ---
+
+    /** The camera to alert for. One without a limit of its own gets the road's, or it could never beep for speed. */
+    static int[] withLimit(int[] cam) {
+        int road = cam[2] > 0 ? 0 : Speedo.limitKmh();
+        if (road <= 0) return cam;
+        lent = cam.clone();
+        lent[2] = road;
+        return lent;
+    }
+
+    /** The limit a title may speak of: a red-light camera on a 50 road is not a speed camera. */
+    static int ownLimit(int[] cam) {
+        return cam == lent ? 0 : cam[2];
+    }
+
+    /** Over the limit, a beep this often: faster and faster. Fixes come about every second. */
+    static long beepEvery(int metres) {
+        return metres > 500 ? 2900 : metres > 200 ? 1900 : 900;
+    }
+
+    // --- map ---
+
+    /** Forsigh hides the cameras Waze already has, country by country. A live one is never among them. */
+    static boolean onMap(int[] cam) {
+        return cam[4] == BLITZER || WazeCameras.missingInWaze(cam);
+    }
+
+    /** The live cameras before the others, so a Lufop zone never takes the place of one on the map. */
+    static List<int[]> liveFirst(List<int[]> cams) {
+        List<int[]> out = new ArrayList<>();
+        for (int[] c : cams) if (c[4] == BLITZER) out.add(c);
+        for (int[] c : cams) if (c[4] != BLITZER) out.add(c);
+        return out;
+    }
+
+    /** True when a sign already on the map is closer to {@code cam} than {@code metres}. */
+    static boolean crowded(int[] cam, List<int[]> shown, double metres) {
+        double cos = Math.cos(Math.toRadians(cam[0] / 1e6));
+        for (int[] s : shown) {
+            double north = (s[0] - cam[0]) * 0.11132, east = (s[1] - cam[1]) * 0.11132 * cos;
+            if (north * north + east * east < metres * metres) return true;
+        }
+        return false;
+    }
+}

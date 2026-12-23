@@ -42,13 +42,13 @@ public final class BlitzerSettings {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    private static String text(String en, String fr) {
+    static String text(String en, String fr) {
         return Locale.getDefault().getLanguage().equals("fr") ? fr : en;
     }
 
+    /** Under the row's name. */
     public static String summary() {
-        return text("Live mobile cameras. Choose where they are paused.",
-                "Radars mobiles en direct. Choisir où ils sont en pause.");
+        return BlitzerLive.status();
     }
 
     /** The tap on the settings row. */
@@ -68,8 +68,9 @@ public final class BlitzerSettings {
         field.setText(join(chosen(activity)));
         new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Blitzer.de")
-                .setMessage(text("Always paused, not allowed there: ", "Toujours en pause, interdit par la loi : ")
-                        + NoWarnZones.COUNTRIES + "\n\n"
+                .setMessage(BlitzerLive.status() + ".\n\n"
+                        + (NoWarnZones.COUNTRIES.isEmpty() ? "" : text("Always paused in: ", "Toujours en pause : ")
+                        + NoWarnZones.COUNTRIES + "\n\n")
                         + text("Also pause in (country codes, ALL to switch off):",
                         "Suspendre aussi dans (codes des pays, ALL pour tout couper) :"))
                 .setView(field)

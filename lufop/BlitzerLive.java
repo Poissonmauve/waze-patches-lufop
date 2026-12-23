@@ -55,7 +55,7 @@ final class BlitzerLive {
     private static volatile List<int[]> points = Collections.emptyList();
     private static volatile long okAt, nextAt;
     private static volatile double atLat = Double.NaN, atLon = Double.NaN;
-    private static volatile boolean paused, off;
+    private static volatile boolean paused, off, failing;
     private static boolean loaded;
 
     private BlitzerLive() {
@@ -75,6 +75,17 @@ final class BlitzerLive {
         nextAt = 0;
         atLat = Double.NaN;
         if (!points.isEmpty()) publish(Collections.<int[]>emptyList());
+    }
+
+    /** How it is going, for the settings row. */
+    static String status() {
+        if (off) return BlitzerSettings.text("Off", "Coupé");
+        if (paused) return BlitzerSettings.text("Paused in this country", "En pause dans ce pays");
+        if (failing) return BlitzerSettings.text("No answer from the server, trying again", "Le serveur ne répond pas, nouvel essai bientôt");
+        if (okAt == 0) return BlitzerSettings.text("Waiting for your position", "En attente de ta position");
+        long min = (SystemClock.elapsedRealtime() - okAt) / 60_000;
+        return points.size() + BlitzerSettings.text(" live cameras around you, updated " + min + " min ago",
+                " radars en direct autour de toi, mis à jour il y a " + min + " min");
     }
 
     /**
@@ -155,6 +166,7 @@ final class BlitzerLive {
             boolean first = okAt == 0;
             okAt = SystemClock.elapsedRealtime();
             nextAt = okAt + REFRESH_MS;
+            failing = false;
             if (paused || off) return; // crossed a border or switched off meanwhile
             boolean changed = !keys(fresh).equals(keys(points));
             if (changed || first) DebugLog.log(TAG, "blitzer: " + fresh.size() + " live cameras around");
@@ -162,9 +174,11 @@ final class BlitzerLive {
                 publish(fresh);
             }
         } catch (Refused r) {
+            failing = true;
             nextAt = SystemClock.elapsedRealtime() + REFUSED_MS;
             DebugLog.log(TAG, "blitzer: server says no (" + r.getMessage() + "), next try in an hour");
         } catch (Throwable t) {
+            failing = true;
             nextAt = SystemClock.elapsedRealtime() + RETRY_MS;
             atLat = lat; // or every fix would look like a move, and retry
             atLon = lon;
@@ -238,7 +252,7 @@ final class BlitzerLive {
             boolean red = kind.equals("2") || limit.equalsIgnoreCase("rot");
             int kmh = !red && limit.matches("\\d{2,3}") ? Integer.parseInt(limit) : 0;
             out.add(new int[]{(int) Math.round(lat * 1e6), (int) Math.round(lon * 1e6),
-                    kmh <= 150 ? kmh : 0, red ? RED_LIGHT : TEMPORARY, LufopImportActivity.BLITZER, -1});
+                    kmh <= 150 ? kmh : 0, red ? RED_LIGHT : TEMPORARY, RadarExtras.BLITZER, -1});
         }
     }
 

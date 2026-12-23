@@ -2,9 +2,10 @@ name: Build Forsigh + Lufop + Blitzer
 
 # Every 6 hours: if Forsigh has published a new version (stable or dev, whichever is newer), or if the other
 # project's Blitzer.de address or headers have changed (lufop/blitzer.py), add Lufop and Blitzer.de on top of
-# Forsigh (lufop/apply.py), build, publish a release and point patches-bundle.json at it, so Morphe Manager offers the update. If that fails, nothing is published
-# (Waze stays on the last good version), the run itself stays green (no daily failure e-mail), and a
-# single issue is opened and kept up to date until a later build succeeds and closes it.
+# Forsigh (lufop/apply.py), build, test (lufop/test), publish a release and point patches-bundle.json at it, so
+# Morphe Manager offers the update. Same thing right after a change in lufop/, exceptions.txt included.
+# All or nothing: if one change no longer fits, or one test fails, nothing is published and Waze stays on the last
+# good version. The run itself stays green (no daily failure e-mail); a single issue says why, and closes by itself.
 # Only GITHUB_TOKEN is needed: this repo's branch is never rebased, only patches-bundle.json and lufop/blitzer.txt change.
 
 on:
@@ -17,6 +18,7 @@ on:
         type: boolean
         default: false
   push:
+    branches: [main]
     paths:
       - 'lufop/**'
       - '.github/workflows/**'
@@ -25,6 +27,7 @@ permissions:
   contents: write
   packages: read
   issues: write
+  actions: write
 
 concurrency:
   group: lufop-build
@@ -38,6 +41,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: self
+
+      # GitHub stops the schedule of a repo without commits for 60 days; this starts the count again.
+      - name: Keep the schedule alive
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow enable build.yml -R "$GITHUB_REPOSITORY"
 
       - name: Stable or dev, whichever is newer
         id: pick
@@ -67,15 +78,13 @@ jobs:
 
       - name: Anything new?
         id: check
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(sed -n 's/^version *= *//p' upstream/gradle.properties | tr -d '\r ')
           PATCH_ID=$(find self/lufop -maxdepth 1 -type f | LC_ALL=C sort | xargs cat | sha1sum | cut -c1-7)
           TAG="v${VERSION}-lufop-${PATCH_ID}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${{ inputs.force }}" != "true" ] && [ "$GITHUB_EVENT_NAME" != "push" ]; then
+          if grep -q "/tag/$TAG\"" self/patches-bundle.json && [ "${{ inputs.force }}" != "true" ] && [ "$GITHUB_EVENT_NAME" != "push" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Already published $TAG"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -85,7 +94,8 @@ jobs:
         id: apply
         if: steps.check.outputs.skip == 'false'
         continue-on-error: true
-        run: python3 self/lufop/apply.py upstream
+        shell: bash
+        run: python3 self/lufop/apply.py upstream 2>&1 | tee why.log
 
       - uses: actions/setup-java@v4
         if: steps.check.outputs.skip == 'false' && steps.apply.outcome == 'success'
@@ -100,15 +110,36 @@ jobs:
         id: build
         if: steps.check.outputs.skip == 'false' && steps.apply.outcome == 'success'
         continue-on-error: true
+        shell: bash
         working-directory: upstream
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
-        run: ./gradlew generatePatchesList buildAndroid --no-daemon
+        run: ./gradlew generatePatchesList buildAndroid --no-daemon 2>&1 | tee ../why.log
+
+      - name: Android's own code, for the tests
+        if: steps.build.outcome == 'success'
+        uses: actions/cache@v4
+        with:
+          path: android-all.jar
+          key: android-all-17-robolectric-16653203
+
+      # Drives past every kind of camera from every source, counts the beeps, and visits every country.
+      - name: Test
+        id: test
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          V=17-robolectric-16653203
+          [ -s android-all.jar ] || curl -fsSL --retry 3 "https://repo1.maven.org/maven2/org/robolectric/android-all/$V/android-all-$V.jar" -o android-all.jar
+          CLASS=$(find upstream/extensions/waze/audio-apps/build -path '*elease*/audioapps/radars/Radars.class' -print -quit)
+          JARS=$(find ~/.gradle/caches -path '*transforms*' -name 'classes.jar' | tr '\n' ':')$(find ~/.gradle/caches/modules-2 -name '*.jar' -path '*androidx*' ! -name '*sources*' | tr '\n' ':')
+          self/lufop/test/run.sh upstream "${CLASS%/io/github/*}" "$JARS$PWD/android-all.jar" 2>&1 | tee why.log
 
       - name: Publish and point Morphe at it
         id: publish
-        if: steps.check.outputs.skip == 'false' && steps.build.outcome == 'success'
+        if: steps.test.outcome == 'success'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -141,7 +172,8 @@ jobs:
           git config user.name "lufop-build"
           git config user.email "lufop-build@users.noreply.github.com"
           git add patches-bundle.json lufop/blitzer.txt
-          git commit -m "bundle: ${TAG}" && git push
+          git commit -m "bundle: ${TAG}"
+          git push || { git pull --rebase && git push; }
 
       - name: Say so when the other project reads Blitzer.de's answers differently
         if: steps.blitzer.outputs.format == 'changed' && steps.publish.outcome == 'success'
@@ -167,7 +199,12 @@ jobs:
             for n in $(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "Mise à jour Forsigh in:title" --json number -q '.[].number'); do
               gh issue close "$n" -R "$GITHUB_REPOSITORY" --comment "Réparé : Forsigh ${VERSION} + Lufop publié." || true
             done
-          elif [ -z "$OPEN" ]; then
-            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" \
-              --body "Forsigh ${VERSION} + Lufop n'a pas pu être construit. Waze reste sur la dernière version publiée, rien n'est cassé. Détails : $RUN"
+          else
+            {
+              echo "Forsigh ${VERSION} + Lufop + Blitzer.de n'a pas pu être publié. Waze reste sur la dernière bonne version, rien n'est cassé."
+              echo; echo '```'; grep -E "NOT APPLIED|^- |FAILED|error:|^e: |What went wrong" -A2 why.log | head -40; echo '```'
+              echo; echo "Détails : $RUN"
+            } > body.md
+            if [ -n "$OPEN" ]; then gh issue edit "$OPEN" -R "$GITHUB_REPOSITORY" --body-file body.md
+            else gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body-file body.md; fi
           fi

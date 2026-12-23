@@ -104,33 +104,6 @@ public final class LufopImportActivity extends Activity {
         return false;
     }
 
-    /** Field 4 of our rows: where they come from. Radarbot's are 0 or 1 (how precise the position is). */
-    static final int LUFOP = 2, BLITZER = 3;
-
-    /** The source line of a tapped sign; {@code radarbot} is Forsigh's own, "Radarbot · ...". */
-    static String source(int[] cam, String radarbot) {
-        String name = cam[4] == LUFOP ? "Lufop" : cam[4] == BLITZER ? "Blitzer.de" : "Radarbot";
-        return radarbot.replace("Radarbot", name);
-    }
-
-    /** The live cameras before the others, so a Lufop zone never takes the place of one on the map. Pure. */
-    static List<int[]> liveFirst(List<int[]> cams) {
-        List<int[]> out = new ArrayList<>();
-        for (int[] c : cams) if (c[4] == BLITZER) out.add(c);
-        for (int[] c : cams) if (c[4] != BLITZER) out.add(c);
-        return out;
-    }
-
-    /** True when a sign already on the map is closer to {@code cam} than {@code metres}. Pure. */
-    static boolean crowded(int[] cam, List<int[]> shown, double metres) {
-        double cos = Math.cos(Math.toRadians(cam[0] / 1e6));
-        for (int[] s : shown) {
-            double north = (s[0] - cam[0]) * 0.11132, east = (s[1] - cam[1]) * 0.11132 * cos;
-            if (north * north + east * east < metres * metres) return true;
-        }
-        return false;
-    }
-
     private static long cell(int y, int x) {
         return ((long) y << 32) ^ (x & 0xffffffffL);
     }
@@ -150,7 +123,7 @@ public final class LufopImportActivity extends Activity {
                         String[] p = line.split(";");
                         if (p.length < 4) continue;
                         out.add(new int[] {Integer.parseInt(p[0]), Integer.parseInt(p[1]),
-                                Integer.parseInt(p[2]), Integer.parseInt(p[3]), LUFOP, -1});
+                                Integer.parseInt(p[2]), Integer.parseInt(p[3]), RadarExtras.LUFOP, -1});
                     }
                 }
             }
@@ -166,13 +139,7 @@ public final class LufopImportActivity extends Activity {
         synchronized (LufopImportActivity.class) {
             rows = null;
         }
-        try {
-            java.lang.reflect.Method m = Radars.class.getDeclaredMethod("rebuild");
-            m.setAccessible(true);
-            m.invoke(null);
-        } catch (Throwable t) {
-            Log.w(TAG, "redraw failed, shown at next start", t);
-        }
+        Radars.rebuild();
     }
 
     /** Where the imported points live; outside the files folder Waze clears on updates. */
