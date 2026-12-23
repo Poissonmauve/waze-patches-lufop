@@ -1,10 +1,13 @@
-"""Adds the Lufop import to a checkout of Forsigh/waze-patches (argument: its folder).
+"""Adds Lufop and Blitzer.de live to a checkout of Forsigh/waze-patches (argument: its folder).
 
-Two new files, plus two lines in Radars.java so the Lufop points show next to Radarbot's, whose data is
-never changed, and a fix for the map icons on Waze 5.29.5 (MapIcons.java). The Lufop row
-takes the same Waze compatibility as Forsigh's speed-camera row. Exits non-zero if an anchor is gone.
+Lufop: the import screen, its Morphe row (same Waze versions as Forsigh's speed-camera row) and its points
+next to Radarbot's, whose data is never changed. Blitzer.de: its live points and its settings row, with the
+countries of exceptions.txt and the address of blitzer.txt. Also a fix for the map icons on Waze 5.29.5.
+Exits non-zero if Lufop no longer fits; Blitzer.de is then left out instead, and Lufop goes on without it.
 """
 import pathlib, re, shutil, sys
+
+import blitzer
 
 here = pathlib.Path(__file__).parent
 up = pathlib.Path(sys.argv[1])
@@ -16,9 +19,9 @@ shutil.copy(here / "LufopImportActivity.java", radars / "LufopImportActivity.jav
 compat = re.search(r"compatibleWith\([^)]*\)", (kotlin / "RadarbotPatch.kt").read_text())
 if not compat:
     sys.exit("RadarbotPatch.kt: compatibleWith(...) not found")
+const = re.search(r"COMPATIBILITY_\w+", compat.group(0))
 kt = (here / "LufopPatch.kt").read_text()
 kt = re.sub(r"compatibleWith\([^)]*\)", compat.group(0), kt)
-const = re.search(r"COMPATIBILITY_\w+", compat.group(0))
 if const:
     kt = re.sub(r"import io\.github\.forsigh\.waze\.WazeConstants\.COMPATIBILITY_\w+",
                 "import io.github.forsigh.waze.WazeConstants." + const.group(0), kt)
@@ -33,6 +36,35 @@ java = java[:anchor.end()] + anchor.group(1) + "LufopImportActivity.addTo(rb);\n
 # Start-up only builds the map when Radarbot data is cached; Lufop's points are enough too.
 java, n = re.subn(r"^(\s*)if \(any\) rebuild\(\);$", r"\1if (any || LufopImportActivity.hasPoints()) rebuild();", java, flags=re.M)
 print("lufop at start-up: " + ("applied" if n == 1 else "line not found, skipped"))
+# Blitzer.de live: its points join last, each GPS fix may start a refresh, and it has a row in Forsigh
+# Patches -> Alerts (Forsigh's stable and dev build that menu differently). All of it, or nothing.
+codes = " ".join(l for l in (here / "exceptions.txt").read_text(encoding="utf-8").splitlines() if not l.startswith("#")).split()
+zones = (here / "NoWarnZones.java").read_text()
+unknown = [c for c in codes if not re.fullmatch("[A-Z]{2}", c) or f'            "{c}",\n' not in zones]
+if unknown:
+    sys.exit("exceptions.txt: unknown country codes: " + " ".join(unknown))
+menu = radars.parent / "settings/ForsighSettingsActivity.java"
+name = "io.github.forsigh.waze.extension.audioapps.radars.BlitzerSettings"
+live, a = re.subn(r"^(\s*)LufopImportActivity\.addTo\(rb\);\n", r"\g<0>\1BlitzerLive.addTo(rb);\n", java, flags=re.M)
+live, b = re.subn(r"^( *)countryCheckAt = now;\n", r"\g<0>\1BlitzerLive.onFix(fix);\n", live, flags=re.M)
+live, c = re.subn(r"private static void rebuild\(\)", "static void rebuild()", live)
+page, d = re.subn(r'^( *)(list\.addView\(|addRow\("alerts", )unitsRow\(\)\);\n',
+                  rf'\g<0>\1\2linkRow("Blitzer.de", {name}.summary(),\n\1        {name}.opener(this)));\n',
+                  menu.read_text(encoding="utf-8") if menu.exists() else "", flags=re.M)
+if a == b == c == d == 1:
+    java = live
+    menu.write_text(page, encoding="utf-8")
+    request = blitzer.read()
+    for file in ("BlitzerLive.java", "BlitzerSettings.java", "NoWarnZones.java"):
+        code = (here / file).read_text(encoding="utf-8").replace("@COUNTRIES@", " ".join(codes))
+        for key in ("api", "agent", "referer"):
+            if not re.fullmatch(blitzer.VALID[key], request[key]):
+                sys.exit("blitzer.txt: unexpected " + key)
+            code = code.replace("@" + key.upper() + "@", request[key])
+        (radars / file).write_text(code, encoding="utf-8")
+    print("blitzer: applied, paused in " + " ".join(codes))
+else:
+    print(f"blitzer: left out, Forsigh's code has changed ({a}{b}{c}{d})")
 src.write_text(java, encoding="utf-8")
 # Map icons on 5.29.5: Forsigh tries the 5.30 class name first, which also exists (as another class) on
 # 5.29.5, so the older name is never reached. Try each name against the constructor itself instead.

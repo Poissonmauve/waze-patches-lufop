@@ -1,11 +1,11 @@
-name: Build Forsigh + Lufop
+name: Build Forsigh + Lufop + Blitzer
 
-# Every 6 hours: if Forsigh has published a new version (stable or dev, whichever is newer), take it, add the Lufop import on top
-# (lufop/apply.py: two new files, small edits to Radars.java and MapIcons.java), build, publish a release and point
-# patches-bundle.json at it, so Morphe Manager offers the update. If that fails, nothing is published
+# Every 6 hours: if Forsigh has published a new version (stable or dev, whichever is newer), or if the other
+# project's Blitzer.de address or headers have changed (lufop/blitzer.py), add Lufop and Blitzer.de on top of
+# Forsigh (lufop/apply.py), build, publish a release and point patches-bundle.json at it, so Morphe Manager offers the update. If that fails, nothing is published
 # (Waze stays on the last good version), the run itself stays green (no daily failure e-mail), and a
 # single issue is opened and kept up to date until a later build succeeds and closes it.
-# Only GITHUB_TOKEN is needed: this repo's branch is never rebased, only patches-bundle.json changes.
+# Only GITHUB_TOKEN is needed: this repo's branch is never rebased, only patches-bundle.json and lufop/blitzer.txt change.
 
 on:
   schedule:
@@ -56,13 +56,22 @@ jobs:
           ref: ${{ steps.pick.outputs.ref }}
           path: upstream
 
+      - name: Blitzer.de address and headers, from the project this follows
+        id: blitzer
+        run: |
+          SRC=extensions/extension/src/main/java/org/ungoogled/ui/MobileSpeedCameras.java
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/v1rtu0s/morphe-googlemaps-blitzer/main/$SRC" -o blitzer.java || true
+          python3 self/lufop/blitzer.py blitzer.java > blitzer.log 2>&1 || true
+          cat blitzer.log
+          grep -qx "format changed" blitzer.log && echo "format=changed" >> "$GITHUB_OUTPUT" || true
+
       - name: Anything new?
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(sed -n 's/^version *= *//p' upstream/gradle.properties | tr -d '\r ')
-          PATCH_ID=$(cat self/lufop/* | sha1sum | cut -c1-7)
+          PATCH_ID=$(find self/lufop -maxdepth 1 -type f | LC_ALL=C sort | xargs cat | sha1sum | cut -c1-7)
           TAG="v${VERSION}-lufop-${PATCH_ID}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -72,7 +81,7 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Add the Lufop import
+      - name: Add Lufop and Blitzer.de
         id: apply
         if: steps.check.outputs.skip == 'false'
         continue-on-error: true
@@ -116,12 +125,12 @@ jobs:
           cp "$MPP" "$NAME"
           gh release delete "$TAG" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" "$NAME" -R "$GITHUB_REPOSITORY" --title "$TAG" \
-            --notes "Forsigh ${VERSION} + Lufop danger zones (built automatically)."
+            --notes "Forsigh ${VERSION} + Lufop danger zones + Blitzer.de live (built automatically)."
           python3 - <<EOF
           import json, datetime
           json.dump({
             "created_at": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S"),
-            "description": "Forsigh ${VERSION} + Lufop danger zones",
+            "description": "Forsigh ${VERSION} + Lufop danger zones + Blitzer.de live",
             "download_url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${NAME}",
             "signature_download_url": "",
             "version": "${VERSION}-lufop.${GITHUB_RUN_NUMBER}",
@@ -131,8 +140,16 @@ jobs:
           cd self
           git config user.name "lufop-build"
           git config user.email "lufop-build@users.noreply.github.com"
-          git add patches-bundle.json
+          git add patches-bundle.json lufop/blitzer.txt
           git commit -m "bundle: ${TAG}" && git push
+
+      - name: Say so when the other project reads Blitzer.de's answers differently
+        if: steps.blitzer.outputs.format == 'changed' && steps.publish.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create -R "$GITHUB_REPOSITORY" --title "Blitzer.de : lecture des données à vérifier" \
+            --body "Le projet v1rtu0s/morphe-googlemaps-blitzer a changé sa façon de lire les réponses de Blitzer.de. Si les radars Blitzer ne s'affichent plus, comparer parseAtudoResponse() avec parse() dans lufop/BlitzerLive.java. Le reste (Forsigh, Radarbot, Lufop) n'est pas concerné."
 
       - name: One issue while it is broken, closed once it works again
         if: always() && steps.check.outputs.skip == 'false'
