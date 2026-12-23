@@ -61,7 +61,7 @@ final class BlitzerLive {
     private BlitzerLive() {
     }
 
-    /** From Radars.rebuild(): the live points no other source already has within 45 m. */
+    /** From Radars.rebuild(): the live points Radarbot does not already have within 45 m. Lufop comes after. */
     static void addTo(Map<String, List<int[]>> all) {
         List<int[]> extra = LufopImportActivity.notIn(points, all.values());
         if (!extra.isEmpty()) all.put("blitzer", extra);

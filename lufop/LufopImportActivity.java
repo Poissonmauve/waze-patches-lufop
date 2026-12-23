@@ -113,6 +113,14 @@ public final class LufopImportActivity extends Activity {
         return radarbot.replace("Radarbot", name);
     }
 
+    /** The live cameras before the others, so a Lufop zone never takes the place of one on the map. Pure. */
+    static List<int[]> liveFirst(List<int[]> cams) {
+        List<int[]> out = new ArrayList<>();
+        for (int[] c : cams) if (c[4] == BLITZER) out.add(c);
+        for (int[] c : cams) if (c[4] != BLITZER) out.add(c);
+        return out;
+    }
+
     /** True when a sign already on the map is closer to {@code cam} than {@code metres}. Pure. */
     static boolean crowded(int[] cam, List<int[]> shown, double metres) {
         double cos = Math.cos(Math.toRadians(cam[0] / 1e6));

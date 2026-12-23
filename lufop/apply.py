@@ -45,7 +45,7 @@ if unknown:
     sys.exit("exceptions.txt: unknown country codes: " + " ".join(unknown))
 menu = radars.parent / "settings/ForsighSettingsActivity.java"
 name = "io.github.forsigh.waze.extension.audioapps.radars.BlitzerSettings"
-live, a = re.subn(r"^(\s*)LufopImportActivity\.addTo\(rb\);\n", r"\g<0>\1BlitzerLive.addTo(rb);\n", java, flags=re.M)
+live, a = re.subn(r"^(\s*)LufopImportActivity\.addTo\(rb\);\n", r"\1BlitzerLive.addTo(rb);\n\g<0>", java, flags=re.M)
 live, b = re.subn(r"^( *)countryCheckAt = now;\n", r"\g<0>\1BlitzerLive.onFix(fix);\n", live, flags=re.M)
 # Not needed for the rest: a first position before the satellites are found.
 live, e = re.subn(r"^( *)lm\.requestLocationUpdates\(p, 1000, 0, l, Looper\.getMainLooper\(\)\);\n", r"\g<0>\1BlitzerLive.begin(lm);\n", live, flags=re.M)
@@ -101,13 +101,15 @@ for var, ctor, cls, new, old in (
     code = code[:block.start()] + fixed + code[block.end():]
     print("map icons fix: " + var + " applied")
 # Signs: keep a real distance between two of them (Forsigh keeps one per grid cell, so two at a cell's edge
-# overlap while others with room are hidden), look further than the 800 nearest, and name the right source.
+# overlap while others with room are hidden), look further than the 800 nearest, put a live camera
+# before the others, and name the right source.
 # All of it, or nothing once Forsigh changes these lines.
 signs = code
 for old, new in (
         ("java.util.HashSet<Long> taken = new java.util.HashSet<>();", "List<int[]> taken = new ArrayList<>();"),
         ("double cell = box[4] / SPACING_DIV;", "double cell = box[4] / 20;"),
-        ("/ 2, CAP * 4))", "/ 2, CAP * 40))"),
+        ("for (int[] cam : Radars.inBox(", "for (int[] cam : LufopImportActivity.liveFirst(Radars.inBox("),
+        ("/ 2, CAP * 4))", "/ 2, CAP * 40)))"),
         ("if (!taken.add(spotOf(cam[0] / 1e6, cam[1] / 1e6, cell))) continue;",
          "if (LufopImportActivity.crowded(cam, taken, cell)) continue;\n                taken.add(cam);"),
         ("Texts.mapIconSource()", "LufopImportActivity.source(cam, Texts.mapIconSource())")):
