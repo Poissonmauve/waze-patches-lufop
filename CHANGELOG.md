@@ -1,3 +1,9 @@
+# [1.0.37](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.37) (2026-12-23)
+
+### Bug Fixes
+
+* the Lufop row shows the new count right after an import
+
 # [1.0.34](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.34) (2026-12-23)
 
 ### Other
