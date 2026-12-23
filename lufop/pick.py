@@ -68,3 +68,4 @@ if __name__ == "__main__":
     versions = read(sys.argv[1])
     for channel, v in zip(("stable", "dev"), choose(versions, sys.argv[2], time.time(), *sys.argv[3:4])):
         print(channel, versions[v][0], v)
+

@@ -21,7 +21,7 @@ French or English, both are fine. / En français ou en anglais.
 Forsigh's code is never copied here. When it changes and one of our lines no longer fits, `apply.py` names it: adapt that
 entry of `EDITS`, nothing else.
 
-## Change something
+## Change something 
 
 1. Open a pull request against `main`. The build and all the tests run on it; nothing is published.
 2. Write what users will notice as a line `feat: ...` or `fix: ...` in the commit message: it goes into the changelog.
