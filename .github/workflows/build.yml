@@ -134,7 +134,9 @@ jobs:
           V=17-robolectric-16653203
           [ -s android-all.jar ] || curl -fsSL --retry 3 "https://repo1.maven.org/maven2/org/robolectric/android-all/$V/android-all-$V.jar" -o android-all.jar
           CLASS=$(find upstream/extensions/waze/audio-apps/build -path '*elease*/audioapps/radars/Radars.class' -print -quit)
-          JARS=$(find ~/.gradle/caches -path '*transforms*' -name 'classes.jar' | tr '\n' ':')$(find ~/.gradle/caches/modules-2 -name '*.jar' -path '*androidx*' ! -name '*sources*' | tr '\n' ':')
+          mkdir -p jars; N=0
+          for AAR in $(find ~/.gradle/caches/modules-2 -name '*.aar'); do N=$((N+1)); unzip -qo -p "$AAR" classes.jar > jars/$N.jar; done
+          JARS=$(find jars ~/.gradle/caches/modules-2 -name '*.jar' ! -name '*-sources.jar' \( -path 'jars/*' -o -path '*/androidx.*' \) | sed "s#^jars#$PWD/jars#" | tr '\n' ':')
           self/lufop/test/run.sh upstream "${CLASS%/io/github/*}" "$JARS$PWD/android-all.jar" 2>&1 | tee why.log
 
       - name: Publish and point Morphe at it
@@ -202,7 +204,7 @@ jobs:
           else
             {
               echo "Forsigh ${VERSION} + Lufop + Blitzer.de n'a pas pu être publié. Waze reste sur la dernière bonne version, rien n'est cassé."
-              echo; echo '```'; grep -E "NOT APPLIED|^- |FAILED|error:|^e: |What went wrong" -A2 why.log | head -40; echo '```'
+              echo; echo '```'; grep -E "NOT APPLIED|^- |FAILED|error:|^e: |What went wrong|Exception" -A2 why.log | head -40 | grep . || tail -30 why.log; echo '```'
               echo; echo "Détails : $RUN"
             } > body.md
             if [ -n "$OPEN" ]; then gh issue edit "$OPEN" -R "$GITHUB_REPOSITORY" --body-file body.md
