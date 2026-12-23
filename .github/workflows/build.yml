@@ -95,7 +95,15 @@ jobs:
         if: steps.check.outputs.skip == 'false'
         continue-on-error: true
         shell: bash
-        run: python3 self/lufop/apply.py upstream 2>&1 | tee why.log
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          python3 self/lufop/apply.py upstream 2>&1 | tee why.log
+          # our own number in the bundle too, or Morphe does not see an update when only our part has changed
+          NEW="${VERSION}-lufop.${GITHUB_RUN_NUMBER}"
+          sed -i "s/^version *=.*/version = $NEW/" upstream/gradle.properties
+          sed -i "s/VALUE = \".*\"/VALUE = \"$NEW\"/" upstream/patches/src/main/kotlin/io/github/forsigh/waze/Version.kt
+          grep -q "$NEW" upstream/gradle.properties && grep -q "$NEW" upstream/patches/src/main/kotlin/io/github/forsigh/waze/Version.kt
 
       - uses: actions/setup-java@v4
         if: steps.check.outputs.skip == 'false' && steps.apply.outcome == 'success'
