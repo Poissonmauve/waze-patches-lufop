@@ -1,0 +1,19 @@
+# [1.0.32](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.32) (2026-12-23)
+
+### Features
+
+* Forsigh Patches → Alerts has a row for each source (Radarbot, Lufop, Blitzer.de), with its number of cameras and how fresh they are
+* Lufop's file is chosen straight from its row
+* beeps over the limit for every camera and every source, faster and faster until you slow down or pass it
+* the alert card names its source
+* a pre-release channel with Forsigh's newest version; the normal one waits three quiet days
+* English and French everywhere
+
+### Bug Fixes
+
+* a camera without a limit of its own beeps on the road's limit
+* a live camera is never hidden behind a Lufop zone, nor on the map of countries where Waze has the fixed ones
+* an answer of Blitzer.de that cannot be read is said so, instead of showing no cameras
+* parked, the phone asks Blitzer.de less often
+* a problem in one source can no longer take the others, or Waze, with it
+* "Report an issue" opens this project
