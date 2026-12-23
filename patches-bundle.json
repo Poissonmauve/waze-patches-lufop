@@ -1,8 +1,8 @@
 {
- "created_at": "2026-12-23T08:58:53",
+ "created_at": "2026-12-23T09:05:11",
  "description": "Forsigh 0.30.80-dev.6 + Lufop danger zones + Blitzer.de live",
- "download_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/download/v0.30.80-dev.6-lufop-0976ff3/patches-0.30.80-dev.6-lufop.mpp",
+ "download_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/download/v0.30.80-dev.6-lufop-f2c10ca/patches-0.30.80-dev.6-lufop.mpp",
  "signature_download_url": "",
- "version": "0.30.80-dev.6-lufop.16",
- "page_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v0.30.80-dev.6-lufop-0976ff3"
+ "version": "0.30.80-dev.6-lufop.17",
+ "page_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v0.30.80-dev.6-lufop-f2c10ca"
 }
