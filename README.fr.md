@@ -49,7 +49,7 @@ Le téléphone reste sur la table, une fausse position lui fait parcourir un vra
 limite, une zone Lufop trop vite puis plus lentement, un radar Blitzer.de **en direct** trop vite.
 
 1. **Le circuit**, deux fichiers à télécharger sur le téléphone : [circuit.gpx](https://cdn.jsdelivr.net/gh/Poissonmauve/waze-patches-lufop@main/lufop/test/circuit/circuit.gpx) et
-   [circuit-lufop.zip](https://cdn.jsdelivr.net/gh/Poissonmauve/waze-patches-lufop@main/lufop/test/circuit/circuit-lufop.zip). Les radars en direct disparaissent vite : pour un circuit frais, Actions →
+   [circuit-lufop.zip](https://github.com/Poissonmauve/waze-patches-lufop/raw/main/lufop/test/circuit/circuit-lufop.zip). Les radars en direct disparaissent vite : pour un circuit frais, Actions →
    [Test drive](../../actions/workflows/circuit.yml) → Run workflow, puis télécharger `circuit` au bas de la page (ou
    `python3 lufop/circuit.py` sur son ordinateur).
 2. **L'application qui le rejoue :** [GPX Mock Location](https://f-droid.org/packages/su.mya.mocklock/) (libre), à choisir dans Options

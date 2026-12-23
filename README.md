@@ -48,7 +48,7 @@ The phone stays on the table, and a fake position takes it on a real ten-minute 
 zone too fast then slower, a **live** Blitzer.de camera too fast.
 
 1. **The drive**, two files to download on the phone: [circuit.gpx](https://cdn.jsdelivr.net/gh/Poissonmauve/waze-patches-lufop@main/lufop/test/circuit/circuit.gpx) and
-   [circuit-lufop.zip](https://cdn.jsdelivr.net/gh/Poissonmauve/waze-patches-lufop@main/lufop/test/circuit/circuit-lufop.zip). Live cameras go away quickly: for a fresh one, Actions →
+   [circuit-lufop.zip](https://github.com/Poissonmauve/waze-patches-lufop/raw/main/lufop/test/circuit/circuit-lufop.zip). Live cameras go away quickly: for a fresh one, Actions →
    [Test drive](../../actions/workflows/circuit.yml) → Run workflow, then download `circuit` at the bottom of the page (or
    `python3 lufop/circuit.py` on your own computer).
 2. **The app that replays it:** [GPX Mock Location](https://f-droid.org/packages/su.mya.mocklock/) (free software), to select in Developer
