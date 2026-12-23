@@ -99,6 +99,10 @@ final class BlitzerLive {
         }
     }
 
+    /** TEMPORARY indoor test, standing still: no pause anywhere until 23 December 2026, 13:30 (Swiss time). */
+    private static final long TEST_UNTIL = 1798029000000L;
+    private static volatile boolean testing;
+
     /** From Radars.onFix(), main thread: at most one small background request every few minutes. */
     static void onFix(Location fix) {
         Context context = Contexts.app();
@@ -108,7 +112,8 @@ final class BlitzerLive {
         final double lat = fix.getLatitude(), lon = fix.getLongitude();
         long now = SystemClock.elapsedRealtime();
         if (fix.hasAccuracy() && fix.getAccuracy() > 1000) return;
-        if (NoWarnZones.contains(lat, lon)) {
+        testing = System.currentTimeMillis() < TEST_UNTIL && !(fix.hasSpeed() && fix.getSpeed() > 2);
+        if (!testing && NoWarnZones.contains(lat, lon)) {
             if (!paused) {
                 paused = true;
                 DebugLog.log(TAG, "blitzer: paused in this country");
@@ -233,7 +238,7 @@ final class BlitzerLive {
                 continue;
             }
             if (!kind.equals("ts") && !kind.matches("[0-7]")) continue;
-            if (NoWarnZones.contains(lat, lon)) continue;
+            if (!testing && NoWarnZones.contains(lat, lon)) continue;
             String limit = p.optString("vmax", "").trim();
             boolean red = kind.equals("2") || limit.equalsIgnoreCase("rot");
             int kmh = !red && limit.matches("\\d{2,3}") ? Integer.parseInt(limit) : 0;
