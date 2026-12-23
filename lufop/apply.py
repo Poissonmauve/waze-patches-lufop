@@ -103,7 +103,7 @@ for var, ctor, cls, new, old in (
 signs = code
 for old, new in (
         ("java.util.HashSet<Long> taken = new java.util.HashSet<>();", "List<int[]> taken = new ArrayList<>();"),
-        ("double cell = box[4] / SPACING_DIV;", "double cell = box[4] / 14;"),
+        ("double cell = box[4] / SPACING_DIV;", "double cell = box[4] / 20;"),
         ("/ 2, CAP * 4))", "/ 2, CAP * 40))"),
         ("if (!taken.add(spotOf(cam[0] / 1e6, cam[1] / 1e6, cell))) continue;",
          "if (LufopImportActivity.crowded(cam, taken, cell)) continue;\n                taken.add(cam);"),
