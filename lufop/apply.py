@@ -47,6 +47,9 @@ menu = radars.parent / "settings/ForsighSettingsActivity.java"
 name = "io.github.forsigh.waze.extension.audioapps.radars.BlitzerSettings"
 live, a = re.subn(r"^(\s*)LufopImportActivity\.addTo\(rb\);\n", r"\g<0>\1BlitzerLive.addTo(rb);\n", java, flags=re.M)
 live, b = re.subn(r"^( *)countryCheckAt = now;\n", r"\g<0>\1BlitzerLive.onFix(fix);\n", live, flags=re.M)
+# Not needed for the rest: a first position before the satellites are found.
+live, e = re.subn(r"^( *)lm\.requestLocationUpdates\(p, 1000, 0, l, Looper\.getMainLooper\(\)\);\n", r"\g<0>\1BlitzerLive.begin(lm);\n", live, flags=re.M)
+print("blitzer first position: " + ("applied" if e == 1 else "line not found, skipped"))
 live, c = re.subn(r"private static void rebuild\(\)", "static void rebuild()", live)
 page, d = re.subn(r'^( *)(list\.addView\(|addRow\("alerts", )unitsRow\(\)\);\n',
                   rf'\g<0>\1\2linkRow("Blitzer.de", {name}.summary(),\n\1        {name}.opener(this)));\n',

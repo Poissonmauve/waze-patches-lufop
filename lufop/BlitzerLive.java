@@ -2,6 +2,9 @@ package io.github.forsigh.waze.extension.audioapps.radars;
 
 import android.content.Context;
 import android.location.Location;
+import android.location.LocationManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 import org.json.JSONArray;
@@ -74,6 +77,28 @@ final class BlitzerLive {
         if (!points.isEmpty()) publish(Collections.<int[]>emptyList());
     }
 
+    /**
+     * From Radars.listen(): Forsigh waits for satellites, which can take minutes, or forever indoors. Until
+     * they are there, the phone's own last position (Wi-Fi, masts) will do.
+     */
+    static void begin(final LocationManager lm) {
+        Handler main = new Handler(Looper.getMainLooper());
+        for (long delay : new long[] {500, 10_000, 30_000, 60_000}) {
+            main.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Location l = lm.getLastKnownLocation("fused");
+                        if (l == null) l = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                        if (l != null && System.currentTimeMillis() - l.getTime() < 5 * 60_000L) onFix(l);
+                    } catch (Throwable t) {
+                        DebugLog.log(TAG, "blitzer: no position yet: " + t.getClass().getSimpleName());
+                    }
+                }
+            }, delay);
+        }
+    }
+
     /** From Radars.onFix(), main thread: at most one small background request every few minutes. */
     static void onFix(Location fix) {
         Context context = Contexts.app();
@@ -82,6 +107,7 @@ final class BlitzerLive {
         if (off) return;
         final double lat = fix.getLatitude(), lon = fix.getLongitude();
         long now = SystemClock.elapsedRealtime();
+        if (fix.hasAccuracy() && fix.getAccuracy() > 1000) return;
         if (NoWarnZones.contains(lat, lon)) {
             if (!paused) {
                 paused = true;
@@ -126,11 +152,13 @@ final class BlitzerLive {
             List<int[]> fresh = distinct(found);
             atLat = lat;
             atLon = lon;
+            boolean first = okAt == 0;
             okAt = SystemClock.elapsedRealtime();
             nextAt = okAt + REFRESH_MS;
             if (paused || off) return; // crossed a border or switched off meanwhile
-            if (!keys(fresh).equals(keys(points))) {
-                DebugLog.log(TAG, "blitzer: " + fresh.size() + " live cameras around");
+            boolean changed = !keys(fresh).equals(keys(points));
+            if (changed || first) DebugLog.log(TAG, "blitzer: " + fresh.size() + " live cameras around");
+            if (changed) {
                 publish(fresh);
             }
         } catch (Refused r) {
