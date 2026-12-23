@@ -1,3 +1,9 @@
+# [1.0.35-dev](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.35-dev) (2026-12-23)
+
+### Other
+
+* Rebuilt on Forsigh 0.30.80-dev.6
+
 # [1.0.32](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.32) (2026-12-23)
 
 ### Features
