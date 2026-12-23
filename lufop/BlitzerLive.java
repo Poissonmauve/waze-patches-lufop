@@ -43,7 +43,9 @@ final class BlitzerLive {
     /** Reports older than this without a successful refresh are no longer shown. */
     private static final long STALE_MS = 30 * 60_000L;
     private static final double HALF_LAT = 0.15, MOVED = 0.08;
-    private static final int MAX_CLUSTERS = 6, MAX_BYTES = 2_000_000;
+    /** A group's cameras lie up to 0.04 away from its centre; from 0.08 on, the server groups them again. */
+    private static final double GROUP_HALF_LAT = 0.05;
+    private static final int MAX_CLUSTERS = 9, MAX_BYTES = 2_000_000;
     private static final int RED_LIGHT = 1, TEMPORARY = 2; // indexes in Radars.TYPES: "S", "FT"
 
     private static final AtomicBoolean BUSY = new AtomicBoolean();
@@ -119,7 +121,7 @@ final class BlitzerLive {
             parse(get(cLat, cLon, HALF_LAT, 14), found, clusters);
             for (int i = 0; i < clusters.size() && i < MAX_CLUSTERS; i++) {
                 Thread.sleep(250);
-                parse(get(clusters.get(i)[0], clusters.get(i)[1], 0.03, 16), found, new ArrayList<double[]>());
+                parse(get(clusters.get(i)[0], clusters.get(i)[1], GROUP_HALF_LAT, 15), found, new ArrayList<double[]>());
             }
             List<int[]> fresh = distinct(found);
             atLat = lat;
