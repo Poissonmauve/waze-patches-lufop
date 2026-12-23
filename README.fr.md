@@ -43,6 +43,25 @@ vide veut dire aucun**. Radarbot et Lufop ne sont pas filtrés par pays. Chacun 
 
 Un radar peut manquer, avoir bougé ou être faux. C'est le panneau sur la route qui compte. Tout régler avant de partir.
 
+## Tester sans rouler
+
+Le téléphone reste sur la table, une fausse position lui fait parcourir un vrai trajet de dix minutes : un radar Radarbot sous la
+limite, une zone Lufop trop vite puis plus lentement, un radar Blitzer.de **en direct** trop vite.
+
+1. **Le circuit :** Actions → [Test drive](../../actions/workflows/circuit.yml) → Run workflow (ou, sur sa propre machine,
+   `python3 lufop/circuit.py`), et télécharger `circuit` au bas de la page. Les radars en direct disparaissent vite : en refaire un
+   à chaque essai. [Celui des tests](lufop/test/circuit) suffit pour Radarbot et Lufop.
+2. **L'application qui le rejoue :** [GPX Mock Location](https://f-droid.org/packages/su.mya.mocklock/) (libre), à choisir dans Options
+   pour les développeurs → Application de position fictive.
+3. **Dans Waze :** Forsigh Patches → mode fantôme activé, pour rester invisible des autres conducteurs. Alerts → Lufop : importer
+   `circuit-lufop.zip`. Il remplace le vrai fichier, à réimporter ensuite.
+4. Ouvrir `circuit.gpx` dans GPX Mock Location, **Start**, puis revenir aussitôt dans Waze. Suivre avec `circuit.md`, qui dit quoi
+   entendre et à quelle minute.
+
+Si la flèche saute vers la vraie position, couper « Précision de la localisation » de Google le temps du test. À la fin, arrêter
+l'application et remettre « Aucune » dans les options pour les développeurs : **ne jamais rouler avec une fausse position.** Sans
+itinéraire, Forsigh ne regarde que droit devant : sur une route qui tourne, l'alerte arrive plus tard.
+
 ## Si quelque chose casse
 
 | Quoi | Comment on le sait |

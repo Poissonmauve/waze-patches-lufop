@@ -40,23 +40,22 @@ def read_blitzer(body):
     return cameras, groups
 
 
+def ask_blitzer(lat, lon, half, zoom):
+    request, wide = blitzer.read(), half * 1.6
+    time.sleep(1)
+    return read_blitzer(get(f"{request['api']}?type=ts,0,1,2,3,4,5,6,7&z={zoom}&box={lat - half:.4f},{lon - wide:.4f},{lat + half:.4f},{lon + wide:.4f}",
+                            {"User-Agent": request["agent"], "Referer": request["referer"], "Accept": "application/json"}))
+
+
 def check_blitzer():
-    request = blitzer.read()
-
-    def ask(lat, lon, half, zoom):
-        wide = half * 1.6
-        time.sleep(1)
-        return read_blitzer(get(f"{request['api']}?type=ts,0,1,2,3,4,5,6,7&z={zoom}&box={lat - half:.4f},{lon - wide:.4f},{lat + half:.4f},{lon + wide:.4f}",
-                                {"User-Agent": request["agent"], "Referer": request["referer"], "Accept": "application/json"}))
-
     cameras, groups = [], []
     for lat, lon in PLACES.values():
-        c, g = ask(lat, lon, 0.15, 14)
+        c, g = ask_blitzer(lat, lon, 0.15, 14)
         cameras, groups = cameras + c, groups + g
     if not cameras and not groups:
         raise ValueError("not one live camera around " + ", ".join(PLACES))
     for lat, lon in groups[:3]:
-        cameras += ask(lat, lon, 0.05, 15)[0]
+        cameras += ask_blitzer(lat, lon, 0.05, 15)[0]
     if not cameras:
         raise ValueError("groups of cameras do not open any more")
     return f"{len(cameras)} live cameras read, {len(groups)} groups"

@@ -16,7 +16,8 @@ French or English, both are fine. / En français ou en anglais.
 | `lufop/pick.py` | which Forsigh version stable and dev get |
 | `lufop/blitzer.py`, `blitzer.txt` | address and headers, followed from v1rtu0s/morphe-googlemaps-blitzer |
 | `lufop/health.py` | asks the real servers |
-| `lufop/test/` | the tests; `Checks.java` drives Forsigh's real code past cameras |
+| `lufop/circuit.py` | makes a test drive on real roads, past real cameras, to replay on a phone (README, "Test it without driving") |
+| `lufop/test/` | the tests; `Checks.java` drives Forsigh's real code past cameras, and along the whole drive of `circuit/` |
 
 Forsigh's code is never copied here. When it changes and one of our lines no longer fits, `apply.py` names it: adapt that
 entry of `EDITS`, nothing else.

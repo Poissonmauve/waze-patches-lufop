@@ -11,11 +11,13 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -26,6 +28,8 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -88,8 +92,10 @@ public class Checks {
         int at(int metre);
     }
 
-    /** Drives 3 km north, a fix a second; the metre of each beep. */
-    static List<Integer> drive(boolean onRoute, int road, Speed speed) throws Exception {
+    static long clock;
+
+    /** A new drive: nothing announced yet, an hour later. */
+    static void fresh(int road) throws Exception {
         for (String n : new String[]{"announced", "last", "rawBest"}) set(Radars.class, n, null);
         Method hide = Radars.class.getDeclaredMethod("hide");
         hide.setAccessible(true);
@@ -98,28 +104,38 @@ public class Checks {
         set(Radars.class, "background", true); // no screen here: beeps only, as with the phone in a pocket
         set(Radars.class, "countryCheckAt", Long.MAX_VALUE / 2);
         set(Speedo.class, "capLimitKmh", road);
+        clock = System.currentTimeMillis();
+        SystemClock.now += 3_600_000;
+    }
+
+    /** A second later, here. */
+    static void move(double lat, double lon, float heading, float speed) throws Exception {
+        Location l = new Location("gps");
+        l.setLatitude(lat);
+        l.setLongitude(lon);
+        l.setAccuracy(5);
+        l.setBearing(heading);
+        l.setSpeed(speed);
+        l.setTime(clock += 1000);
+        l.setElapsedRealtimeNanos((SystemClock.now += 1000) * 1_000_000);
+        Method onFix = Radars.class.getDeclaredMethod("onFix", Location.class);
+        onFix.setAccessible(true);
+        onFix.invoke(null, l);
+    }
+
+    /** Drives 3 km north, a fix a second; the metre of each beep. */
+    static List<Integer> drive(boolean onRoute, int road, Speed speed) throws Exception {
+        fresh(road);
         double[] la = new double[61], lo = new double[61];
         for (int i = 0; i < la.length; i++) {
             la[i] = LAT + i * 50 * M;
             lo[i] = LON;
         }
         set(RouteTracker.class, "route", onRoute ? new RouteTracker.Route(la, lo) : null);
-        Method onFix = Radars.class.getDeclaredMethod("onFix", Location.class);
-        onFix.setAccessible(true);
         List<Integer> beeps = new ArrayList<>();
-        long t = System.currentTimeMillis();
-        SystemClock.now += 3_600_000;
         for (double m = 0; m < 3000; m += speed.at((int) m) / 3.6) {
-            Location l = new Location("gps");
-            l.setLatitude(LAT + m * M);
-            l.setLongitude(LON);
-            l.setAccuracy(5);
-            l.setBearing(0);
-            l.setSpeed(speed.at((int) m) / 3.6f);
-            l.setTime(t += 1000);
-            l.setElapsedRealtimeNanos((SystemClock.now += 1000) * 1_000_000);
             int before = Sound.beeps;
-            onFix.invoke(null, l);
+            move(LAT + m * M, LON, 0, speed.at((int) m) / 3.6f);
             if (Sound.beeps > before) beeps.add((int) m);
         }
         return beeps;
@@ -177,6 +193,66 @@ public class Checks {
         PREFS.put("drv_cam_beep", false);
         check("beeps switched off in Forsigh's settings", drive(true, 50, 72).isEmpty());
         PREFS.remove("drv_cam_beep");
+    }
+
+    // --- a whole drive: circuit.gpx, made by circuit.py on real roads ---
+
+    static void circuit(String folder, boolean onRoute) throws Exception {
+        String gpx = new String(Files.readAllBytes(Paths.get(folder, "circuit.gpx")), "UTF-8");
+        List<int[]> rows = new ArrayList<>(), radarbot = new ArrayList<>();
+        List<Integer> at = new ArrayList<>();
+        Matcher m = Pattern.compile("<!-- camera (\\S+) (\\S+) (\\d+) (\\S+) (\\d) (\\S+) (\\d+) -->").matcher(gpx);
+        while (m.find()) {
+            int source = Integer.parseInt(m.group(5));
+            int[] c = {(int) Math.round(Double.parseDouble(m.group(1)) * 1e6), (int) Math.round(Double.parseDouble(m.group(2)) * 1e6),
+                    Integer.parseInt(m.group(3)), type(m.group(4)), source, Integer.parseInt(m.group(6))};
+            rows.add(c);
+            at.add(Integer.parseInt(m.group(7)));
+            if (source != RadarExtras.LUFOP) radarbot.add(c);
+        }
+        cameras(radarbot.toArray(new int[0][])); // Blitzer's too: cameras() sorts them by source
+        try (InputStream zip = Files.newInputStream(Paths.get(folder, "circuit-lufop.zip"))) {
+            LufopImportActivity.importZip(Contexts.app(), zip, new TreeMap<>());
+        }
+        set(LufopImportActivity.class, "rows", null);
+        Radars.rebuild();
+        check("circuit: every camera of the three sources is there", merged().length == rows.size());
+
+        List<double[]> line = new ArrayList<>(); // lat, lon, heading, speed, metre
+        m = Pattern.compile("lat=\"(.+?)\" lon=\"(.+?)\">.*?<course>(.+?)</course><speed>(.+?)<").matcher(gpx);
+        double metre = 0;
+        while (m.find()) {
+            double v = Double.parseDouble(m.group(4));
+            line.add(new double[]{Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)), Double.parseDouble(m.group(3)), v, metre += v});
+        }
+        fresh(0);
+        double[] la = new double[line.size()], lo = new double[line.size()];
+        for (int i = 0; i < la.length; i++) {
+            la[i] = line.get(i)[0];
+            lo[i] = line.get(i)[1];
+        }
+        set(RouteTracker.class, "route", onRoute ? new RouteTracker.Route(la, lo) : null);
+        List<List<Integer>> beeps = new ArrayList<>(); // for each camera, how far it still was at each beep
+        for (int[] ignored : rows) beeps.add(new ArrayList<>());
+        for (double[] p : line) {
+            int before = Sound.beeps;
+            move(p[0], p[1], (float) p[2], (float) p[3]);
+            if (Sound.beeps == before) continue;
+            int next = 0;
+            while (next < rows.size() - 1 && at.get(next) < p[4] - 5) next++;
+            beeps.get(next).add((int) (at.get(next) - p[4]));
+        }
+        // without a route, Forsigh only looks straight ahead: on a winding road it speaks later
+        StringBuilder all = new StringBuilder();
+        boolean good = true;
+        for (int i = 0; i < rows.size(); i++) {
+            List<Integer> b = beeps.get(i);
+            int source = rows.get(i)[4], last = b.isEmpty() ? -1 : b.get(b.size() - 1);
+            all.append("\n          ").append(RadarExtras.name(rows.get(i))).append(' ').append(Radars.typeOf(rows.get(i))).append(rows.get(i)[2]).append(": beeps at ").append(b);
+            good &= source == RadarExtras.LUFOP ? b.size() > 2 && last > 150 : source == RadarExtras.BLITZER ? b.size() > 10 && last < 60 : b.size() == 1;
+        }
+        check("circuit, " + (onRoute ? "on a route" : "free driving") + ": one beep within the limit, until slower, until the camera" + all, good);
+        LufopImportActivity.file(Contexts.app()).delete();
     }
 
     static void merge() throws Exception {
@@ -400,6 +476,8 @@ public class Checks {
         lufop();
         merge();
         alerts();
+        circuit(args[0], true);
+        circuit(args[0], false);
         blitzer();
         System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);

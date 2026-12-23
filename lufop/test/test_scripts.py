@@ -1,8 +1,8 @@
-"""Tests of pick.py, changelog.py and health.py. Run: python3 -m unittest discover lufop/test"""
+"""Tests of pick.py, changelog.py, health.py and circuit.py. Run: python3 -m unittest discover lufop/test"""
 import datetime, pathlib, sys, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
-import changelog, health, pick
+import changelog, circuit, health, pick
 
 D = pick.DAY
 
@@ -76,6 +76,27 @@ class Health(unittest.TestCase):
         for b in (body("22/10/2026", good), body("22/12/2026", "1;x"), b"<Error>"):
             with self.assertRaises(ValueError):
                 health.read_radarbot("ch", b, today)
+
+
+class Circuit(unittest.TestCase):
+    LINE = circuit.every([(45.0, 9.0), (45.05, 9.0)])  # 5.5 km north
+
+    def test_cameras_on_the_road(self):
+        on = circuit.passed(self.LINE, [(45.02, 9.0, 50, "F", 1, 0), (45.03, 9.0, 50, "F", 1, 180), (45.03, 9.0001, 50, "F", 1, 540),
+                                        (45.04, 9.001, 50, "F", 1, -1)])
+        self.assertEqual([round(m, -2) for m in on.values()], [2200, 3300])  # not the one facing the other way, not the one 80 m aside
+
+    def test_speeds(self):
+        cameras = {(45.02, 9.0, 50, "F", 1, 0): 2226, (45.045, 9.0, 50, "FT", 3, -1): 5009}
+        seconds = circuit.drive(self.LINE, cameras)
+        near = lambda metre: max(s[2] * 3.6 for s in seconds if metre - 1000 < s[4] < metre)
+        self.assertLess(near(2226), 50)
+        self.assertGreater(near(5009), 65)
+        self.assertTrue(all(abs(circuit.metres(a, b) - b[2]) < 6 for a, b in zip(seconds, seconds[1:])))
+
+    def test_there_and_back(self):
+        self.assertFalse(circuit.turns_back(self.LINE))
+        self.assertTrue(circuit.turns_back(self.LINE + self.LINE[::-1]))
 
 
 if __name__ == "__main__":
