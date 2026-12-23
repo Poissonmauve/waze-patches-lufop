@@ -210,7 +210,7 @@ final class BlitzerLive {
             boolean red = kind.equals("2") || limit.equalsIgnoreCase("rot");
             int kmh = !red && limit.matches("\\d{2,3}") ? Integer.parseInt(limit) : 0;
             out.add(new int[]{(int) Math.round(lat * 1e6), (int) Math.round(lon * 1e6),
-                    kmh <= 150 ? kmh : 0, red ? RED_LIGHT : TEMPORARY, 1, -1});
+                    kmh <= 150 ? kmh : 0, red ? RED_LIGHT : TEMPORARY, LufopImportActivity.BLITZER, -1});
         }
     }
 

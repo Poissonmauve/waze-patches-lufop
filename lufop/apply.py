@@ -65,6 +65,11 @@ if a == b == c == d == 1:
     print("blitzer: applied, paused in " + " ".join(codes))
 else:
     print(f"blitzer: left out, Forsigh's code has changed ({a}{b}{c}{d})")
+# The alert card names its source too.
+if java.count("String sourceText = Texts.sourceRadarbot();") == 1:
+    java = java.replace("String sourceText = Texts.sourceRadarbot();",
+                        "String sourceText = LufopImportActivity.source(cam, Texts.sourceRadarbot());")
+    print("alert card source: applied")
 src.write_text(java, encoding="utf-8")
 # Map icons on 5.29.5: Forsigh tries the 5.30 class name first, which also exists (as another class) on
 # 5.29.5, so the older name is never reached. Try each name against the constructor itself instead.
@@ -92,5 +97,23 @@ for var, ctor, cls, new, old in (
              f'{pad}if ({ctor} == null) throw new NoSuchMethodException("{ctor}");\n')
     code = code[:block.start()] + fixed + code[block.end():]
     print("map icons fix: " + var + " applied")
+# Signs: keep a real distance between two of them (Forsigh keeps one per grid cell, so two at a cell's edge
+# overlap while others with room are hidden), look further than the 800 nearest, and name the right source.
+# All of it, or nothing once Forsigh changes these lines.
+signs = code
+for old, new in (
+        ("java.util.HashSet<Long> taken = new java.util.HashSet<>();", "List<int[]> taken = new ArrayList<>();"),
+        ("double cell = box[4] / SPACING_DIV;", "double cell = box[4] / 14;"),
+        ("/ 2, CAP * 4))", "/ 2, CAP * 40))"),
+        ("if (!taken.add(spotOf(cam[0] / 1e6, cam[1] / 1e6, cell))) continue;",
+         "if (LufopImportActivity.crowded(cam, taken, cell)) continue;\n                taken.add(cam);"),
+        ("Texts.mapIconSource()", "LufopImportActivity.source(cam, Texts.mapIconSource())")):
+    if code.count(old) != 1:
+        print("map signs fix: left out, Forsigh's code has changed: " + old)
+        break
+    signs = signs.replace(old, new)
+else:
+    code = signs
+    print("map signs fix: applied")
 icons.write_text(code, encoding="utf-8")
 print("lufop: applied (" + compat.group(0) + ")")
