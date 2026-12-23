@@ -81,6 +81,17 @@ EDITS = [
      r"for (int[] cam : RadarExtras.liveFirst(\1, CAP * 40))) {"),
     ("radars/MapIcons.java", "map: live cameras are never hidden",
      r"!WazeCameras\.missingInWaze\(cam\)", "!RadarExtras.onMap(cam)"),
+    ("radars/MapIcons.java", "map: red-light cameras are told apart",
+     r"badge\(cam\[2\]\)", "badge(RadarExtras.sign(cam))"),
+    ("radars/MapIcons.java", "map: their sign keeps the limit",
+     r"int label = limitKmh > 0 \? Texts\.speed\(limitKmh\) : 0;",
+     "boolean light = limitKmh >= RadarExtras.LIGHT;\n            int limit = limitKmh % RadarExtras.LIGHT;\n"
+     "            int label = limit > 0 ? Texts.speed(limit) : 0;"),
+    ("radars/MapIcons.java", "map: their sign is another picture",
+     r"int key = label \* 1000 \+ Math\.round\(density \* 100\);",
+     "int key = (light ? -1 : 1) * (label * 1000 + Math.round(density * 100));"),
+    ("radars/MapIcons.java", "map: a traffic light on their sign",
+     r"b = drawBadge\(context, label\);", "b = drawBadge(context, label);\n                if (light) RadarExtras.drawLight(b);"),
     ("radars/MapIcons.java", "map: the source of a tapped sign",
      r"Texts\.mapIconSource\(\)", "RadarExtras.source(cam, Texts.mapIconSource())"),
 ]

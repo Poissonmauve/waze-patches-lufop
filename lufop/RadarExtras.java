@@ -1,5 +1,10 @@
 package io.github.forsigh.waze.extension.audioapps.radars;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,6 +52,30 @@ final class RadarExtras {
     }
 
     // --- map ---
+
+    /** Added to a sign's limit when the camera watches a red light. */
+    static final int LIGHT = 1000;
+
+    static int sign(int[] cam) {
+        return cam[2] + ("S".equals(Radars.typeOf(cam)) ? LIGHT : 0);
+    }
+
+    /** A small traffic light over the sign's lower right corner; the limit stays readable. */
+    static void drawLight(Bitmap sign) {
+        Canvas c = new Canvas(sign);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float s = sign.getWidth(), right = s, left = s * 0.72f, top = s * 0.36f, bottom = s;
+        p.setColor(Color.WHITE);
+        c.drawRoundRect(left, top, right, bottom, s * 0.09f, s * 0.09f, p);
+        float edge = s * 0.03f, x = (left + right) / 2, step = (bottom - top - 2 * edge) / 3;
+        p.setColor(Color.BLACK);
+        c.drawRoundRect(left + edge, top + edge, right - edge, bottom - edge, s * 0.07f, s * 0.07f, p);
+        int[] colors = {0xFFFF3B30, 0xFFFFC107, 0xFF34C759};
+        for (int i = 0; i < 3; i++) {
+            p.setColor(colors[i]);
+            c.drawCircle(x, top + edge + step * (i + 0.5f), s * 0.075f, p);
+        }
+    }
 
     /** Forsigh hides the cameras Waze already has, country by country. A live one is never among them. */
     static boolean onMap(int[] cam) {

@@ -272,6 +272,9 @@ public class Checks {
         check("map: live ones first, none on top of another", RadarExtras.liveFirst(Arrays.asList(rome, live)).get(0) == live
                 && RadarExtras.crowded(rome, Collections.singletonList(live), 100)
                 && !RadarExtras.crowded(cam(0, 0, "F", 1), Collections.singletonList(live), 100));
+        check("map: a red-light camera has its own sign, limit kept, whatever the source",
+                RadarExtras.sign(cam(0, 50, "S", 1)) == 1050 && RadarExtras.sign(cam(0, 0, "S", RadarExtras.LUFOP)) == 1000
+                && RadarExtras.sign(cam(0, 50, "S", RadarExtras.BLITZER)) == 1050 && RadarExtras.sign(cam(0, 50, "F", 1)) == 50);
         check("the four sources are named", RadarExtras.name(rome).equals("Radarbot") && RadarExtras.name(live).equals("Blitzer.de")
                 && RadarExtras.name(cam(0, 0, "F", RadarExtras.LUFOP)).equals("Lufop"));
     }
