@@ -46,7 +46,7 @@ if unknown:
 menu = radars.parent / "settings/ForsighSettingsActivity.java"
 name = "io.github.forsigh.waze.extension.audioapps.radars.BlitzerSettings"
 live, a = re.subn(r"^(\s*)LufopImportActivity\.addTo\(rb\);\n", r"\g<0>\1BlitzerLive.addTo(rb);\n", java, flags=re.M)
-live, b = re.subn(r"^( *)(if \(fix\.hasAccuracy\(\) && fix\.getAccuracy\(\) > MAX_ACC_M\) return;)\n", r"\1BlitzerLive.onFix(fix);\n\1\2\n", live, flags=re.M)
+live, b = re.subn(r"^( *)countryCheckAt = now;\n", r"\g<0>\1BlitzerLive.onFix(fix);\n", live, flags=re.M)
 live, c = re.subn(r"private static void rebuild\(\)", "static void rebuild()", live)
 page, d = re.subn(r'^( *)(list\.addView\(|addRow\("alerts", )unitsRow\(\)\);\n',
                   rf'\g<0>\1\2linkRow("Blitzer.de", {name}.summary(),\n\1        {name}.opener(this)));\n',
