@@ -1,3 +1,9 @@
+# [1.0.38](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.38) (2026-12-23)
+
+### Features
+
+* red-light cameras carry a small traffic light on the map, for every source
+
 # [1.0.37](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.37) (2026-12-23)
 
 ### Bug Fixes
