@@ -5,4 +5,3 @@
 # Liste de départ : les pays où avertir un conducteur des contrôles de vitesse est interdit (vérifié en décembre
 # 2026) : Suisse, Liechtenstein, Allemagne, France, Irlande, Chypre, Slovaquie, Macédoine du Nord.
 # Qui modifie cette liste vérifie la loi du pays et en assume la responsabilité.
-CH LI DE FR IE CY SK MK
