@@ -7,8 +7,11 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.text.DateFormat;
 import java.text.NumberFormat;
 import java.util.Date;
@@ -22,7 +25,20 @@ public final class SourceRows {
     /** Radarbot's lists are checked at most every 6 hours, and change almost daily. */
     private static final long RADARBOT_OLD = 14 * DAY, LUFOP_OLD = 180 * DAY;
 
+    /** The settings page the import was started from, redrawn when it is done so its row tells the new count. */
+    private static WeakReference<Activity> page = new WeakReference<>(null);
+
     private SourceRows() {
+    }
+
+    static void refresh() {
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override
+            public void run() {
+                Activity shown = page.get();
+                if (shown != null && !shown.isFinishing() && !shown.isDestroyed()) shown.recreate();
+            }
+        });
     }
 
     private static String text(String en, String fr) {
@@ -96,6 +112,7 @@ public final class SourceRows {
         return new Runnable() {
             @Override
             public void run() {
+                page = new WeakReference<>(activity);
                 new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle("Lufop")
                         .setMessage(lufop() + "\n\n" + text(

@@ -144,6 +144,7 @@ public final class LufopImportActivity extends Activity {
             rows = null;
         }
         Radars.rebuild();
+        SourceRows.refresh();
     }
 
     /** Where the imported points live; outside the files folder Waze clears on updates. */
