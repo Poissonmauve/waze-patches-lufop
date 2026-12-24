@@ -31,6 +31,7 @@ final class MoreCamerasTest {
             merge();
             drive("a Radarbot camera, over the limit", cam(52.5090, F, 50, -1), 20, true, true);
             drive("a Radarbot camera, within the limit", cam(52.5090, F, 80, -1), 20, true, false);
+            drive("a slow zone, more than 24 seconds", cam(52.5090, F, 30, -1), 11, true, true);
             drive("one for the driver's direction", cam(52.5090, F, 50, 0), 20, true, true);
             drive("one for the other direction", cam(52.5090, F, 50, 180), 20, false, false);
             drive("one for both directions", cam(52.5090, F, 50, 360 + 180), 20, true, true);
@@ -167,6 +168,8 @@ final class MoreCamerasTest {
                 MobileSpeedCameras.currentSpeedMs = speed;
                 MoreCamerasTest.fix(route, l, speed);
                 SystemClock.advanceTestMs(1000);
+                if (!route) TestHarness.assertTrue(MobileSpeedCameras.hasFreshWatcherWake() == everySecond(),
+                        what + ": a position every second during the alert only");
                 double left = (camera[0] / 1e6 - lat) * 111_195;
                 int n = OverLimit.beeps - start;
                 if (left > 200) before = n;
@@ -178,11 +181,21 @@ final class MoreCamerasTest {
             if (!alert) TestHarness.assertEquals(0, total, how);
             else if (!beeps) TestHarness.assertEquals(1, total, how);
             else {
-                TestHarness.assertTrue(before >= 3 && before <= 12, how);
-                TestHarness.assertTrue(last >= 7 && last <= 11, how + ", one every second at the end");
+                TestHarness.assertTrue(before >= 3 && before <= 25, how);
+                int seconds = 200 / speed;
+                TestHarness.assertTrue(last >= seconds - 3 && last <= seconds + 1, how + ", one every second at the end");
                 TestHarness.assertTrue(total - before - last <= 2, how + ", quiet once passed");
             }
         }
+    }
+
+    /** Whether Maps would now ask the phone for a position every second, as on a route. */
+    private static boolean everySecond() throws Exception {
+        java.lang.reflect.Method m = MobileSpeedCameras.class.getDeclaredMethod("computeDesiredListenMode", android.content.Context.class);
+        m.setAccessible(true);
+        java.lang.reflect.Field nav = MobileSpeedCameras.class.getDeclaredField("LISTEN_NAV");
+        nav.setAccessible(true);
+        return m.invoke(null, Shapes.appContext()).equals(nav.get(null));
     }
 
     private static void fix(boolean route, Location l, int speed) throws Exception {
@@ -199,6 +212,7 @@ final class MoreCamerasTest {
     /** resetAllState() sets the clock back: times kept from the drive before would lie in the future. */
     private static void clock() throws Exception {
         set(OverLimit.class, "beepAt", 0);
+        set(OverLimit.class, "aheadAt", 0);
         set(OverLimit.class, "roadAt", SystemClock.elapsedRealtime());
         set(MobileSpeedCameras.class, "watcherLastTriggerElapsed", 0);
         set(MoreCameras.class, "wokenAt", 0);

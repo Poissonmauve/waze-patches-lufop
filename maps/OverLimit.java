@@ -10,6 +10,8 @@ final class OverLimit {
     private static final long ROAD_MS = 60_000L;
     private static long beepAt, roadAt;
     private static int road;
+    /** When the camera of an alert without a route was last seen in front: that alert lives on from there. */
+    static volatile long aheadAt;
     /** Beeps asked for since the start: the tests count them, the sounds themselves play later, one after the other. */
     static int beeps;
 
@@ -45,6 +47,7 @@ final class OverLimit {
                           double lat, double lng, float heading) {
         if (!Float.isNaN(heading) && MobileSpeedCameras.angleDiff(
                 MobileSpeedCameras.bearingDeg(lat, lng, cam.lat, cam.lng), heading) > 90) return;
+        aheadAt = SystemClock.elapsedRealtime();
         tick(cam, metres, speedMs, true);
     }
 
