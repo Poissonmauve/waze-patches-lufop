@@ -1,0 +1,137 @@
+"""Adds Radarbot, Lufop and the alerts of our Waze to a checkout of v1rtu0s/morphe-googlemaps-blitzer (argument: its folder).
+
+Copies our Java files next to that project's, and changes its lines listed in EDITS. Each of them must be found
+exactly as many times as expected: otherwise nothing is written, the missing ones are named, and the exit code is 1,
+so an incomplete Google Maps is never published.
+"""
+import pathlib, re, sys
+
+here = pathlib.Path(__file__).parent
+up = pathlib.Path(sys.argv[1])
+app = up / "extensions/extension/src/main/java/org/ungoogled/ui"
+tests = up / "extensions/extension/src/test/java/org/ungoogled/ui"
+
+CAMERAS, BLITZER, SETTINGS = "MobileSpeedCameras.java", "BlitzerApiClient.java", "CustomizationActivity.java"
+
+# file, what it is for, the project's line (regular expression), ours
+EDITS = [
+    (BLITZER, "cameras: ours join the others, wherever Maps asks for them",
+     r"^    static (List<MobileSpeedCameras\.MobileCamera>) withLiveExternalSources\(\n",
+     r"""    static \1 withLiveExternalSources(
+            \1 base, double refLat, double refLng) {
+        return MoreCameras.addTo(withTheirSources(base, refLat, refLng), refLat, refLng);
+    }
+
+    private static \1 withTheirSources(
+"""),
+    (BLITZER, "Blitzer.de: not asked in the countries of exceptions.txt",
+     r"^    private static AtudoParseResult requestAndParseBox\(double lat1, double lng1, double lat2, double lng2,[^{]*\{\n",
+     r"\g<0>        if (NoWarnZones.contains((lat1 + lat2) / 2, (lng1 + lng2) / 2)) return null;\n"),
+
+    (CAMERAS, "cameras: fixed ones too, whatever Blitzer.de is asked for",
+     r"cam\.kind == KIND_FIXED_SPEED && SOURCE_MODE < SOURCE_BLITZER_ALL\)",
+     "cam.kind == KIND_FIXED_SPEED && SOURCE_MODE < SOURCE_BLITZER_ALL && !MoreCameras.ours(cam))"),
+    (CAMERAS, "map: redrawn on the road even without a Blitzer.de camera",
+     r"\(MAP \|\| WATCHER\) && !BlitzerApiClient\.cached\.isEmpty\(\)", "(MAP || WATCHER)"),
+    (CAMERAS, "free driving: our cameras count when it chooses how often to look at the position",
+     r"boolean near = speedMs >= 22\.0f \|\| BlitzerApiClient\.cached\.isEmpty\(\);\n( *)if \(!near\) \{\n( *)"
+     r"List<MobileCamera> snap = BlitzerApiClient\.cached;",
+     r"boolean near = speedMs >= 22.0f || BlitzerApiClient.cached.isEmpty();\n\1if (!near) {\n\2"
+     r"List<MobileCamera> snap = BlitzerApiClient.withLiveExternalSources(BlitzerApiClient.cached, lat, lng);"),
+    (CAMERAS, "words: what one of ours is",
+     r"^    static String label\(MobileCamera cam\) \{\n", r"\g<0>        if (MoreCameras.ours(cam)) return MoreCameras.label(cam);\n"),
+    (CAMERAS, "words: under it",
+     r"^    static String subtitle\(MobileCamera cam, long nowMs\) \{\n",
+     r"\g<0>        if (MoreCameras.ours(cam)) return MoreCameras.name(cam);\n"),
+
+    (CAMERAS, "alert on a route: only for the driver's direction",
+     r"^( *)if \(directDist > reachM \+ 260\.0\) continue;\n", r"\g<0>\1if (!MoreCameras.facing(cam, drivenHeading)) continue;\n"),
+    (CAMERAS, "alert without a route: only for the driver's direction",
+     r"^( *)if \(!drivingNow && directD > 250\.0\) continue;\n", r"\g<0>\1if (!MoreCameras.facing(cam, drivenHeading)) continue;\n"),
+    (CAMERAS, "alert on a route: the first beep",
+     r"^( *)Chime\.mobileCamera\(\);\n( *)MobileCameraOverlay\.triggerRedFlash\(\);\n", r"\g<0>\1OverLimit.started();\n"),
+    (CAMERAS, "alert on a route: beeps over the limit until it is passed",
+     r"^( *)MobileCameraOverlay\.showOrUpdateNavAlert\(cam, displayDist, onRoute, false\);\n",
+     r"\g<0>\1if (approaching) OverLimit.tick(cam, displayDist, speedMs, false);\n"),
+    (CAMERAS, "alert without a route: the first beep",
+     r"^( *)Chime\.mobileCamera\(true\);\n( *)boolean aaPosted = false;\n", r"\1Chime.mobileCamera(true);\n\1OverLimit.started();\n\2boolean aaPosted = false;\n"),
+    (CAMERAS, "alert without a route: beeps over the limit until it is passed",
+     r"^( *)watcherWakeDistM = curDist;\n", r"\g<0>\1OverLimit.tickAhead(curWake, curDist, speedMs, lat, lng, headingDeg);\n"),
+    ("SpeedAlerts.java", "alert: the road's limit when the camera has none",
+     r"^    public static void onSpeedometer\(Object speedometer\) \{\n",
+     r"""\g<0>        try {
+            OverLimit.road(speedometer == null ? 0 : limit(speedometer), speedometer == null || kmh(speedometer));
+        } catch (Throwable ignored) {
+        }
+"""),
+
+    (SETTINGS, "settings: a row for each source, under Data sources",
+     r"^( *)body\.addView\(sourceRow\);\n",
+     r"""\g<0>
+            LinearLayout radarbotRow = rowBase("Radarbot", MoreCameras.radarbotStatus());
+            TextView radarbotSub = (TextView) ((LinearLayout) radarbotRow.getChildAt(0)).getChildAt(1);
+            radarbotRow.setOnClickListener(v -> {
+                MoreCameras.toggleRadarbot(this);
+                radarbotSub.setText(MoreCameras.radarbotStatus());
+            });
+            body.addView(radarbotRow);
+            live(() -> radarbotSub.setText(MoreCameras.radarbotStatus()));
+
+            LinearLayout lufopRow = rowBase("Lufop", MoreCameras.lufopStatus());
+            TextView lufopSub = (TextView) ((LinearLayout) lufopRow.getChildAt(0)).getChildAt(1);
+            lufopRow.setOnClickListener(v -> startActivityForResult(MoreCameras.pickLufop(), MoreCameras.PICK_LUFOP));
+            body.addView(lufopRow);
+            live(() -> lufopSub.setText(MoreCameras.lufopStatus()));
+"""),
+    (SETTINGS, "settings: the Lufop file chosen there",
+     r"^    @Override protected void onResume\(\) \{\n",
+     r"""    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == MoreCameras.PICK_LUFOP && result == RESULT_OK) MoreCameras.picked(this, data);
+    }
+
+\g<0>"""),
+
+    ("/extensions/extension/src/test/java/org/ungoogled/ui/AllTests.java", "tests: ours run with theirs",
+     r'^( *)runSuite\("BlitzerApiClientTest", 1\);\n', r'\1MoreCamerasTest.runAll();\n\g<0>'),
+    ("/scripts/build-v6-bundle.sh", "bundle: a name of its own in Morphe Manager",
+     r"'Name: Google Maps \+ Live Blitzer\.de Speed Cameras'", "'Name: Google Maps + Radarbot + Lufop + Blitzer.de'"),
+]
+
+
+def fail(lines):
+    sys.exit("NOT APPLIED\n" + "\n".join("- " + line for line in lines))
+
+
+# The countries where Blitzer.de is paused, the same file and the same outlines as for Waze.
+codes = list(dict.fromkeys(re.findall(r"[A-Z]+", re.sub(r"#.*", "", (here / "../lufop/exceptions.txt").read_text(encoding="utf-8")).upper())))
+zones = (here / "../lufop/NoWarnZones.java").read_text(encoding="utf-8")
+unknown = [c for c in codes if f'            "{c}",\n' not in zones]
+if unknown:
+    fail(["exceptions.txt: unknown country code " + c for c in unknown])
+for old, new in (("package io.github.forsigh.waze.extension.audioapps.radars;", "package org.ungoogled.ui;"),
+                 ("BlitzerSettings.split(COUNTRIES)", 'java.util.Arrays.asList(COUNTRIES.split(" "))'),
+                 ("@COUNTRIES@", " ".join(codes)),
+                 ("    private NoWarnZones() {\n    }\n",
+                  "    private NoWarnZones() {\n    }\n\n    static boolean none() {\n        return polygons.isEmpty();\n    }\n")):
+    if zones.count(old) != 1:
+        fail(["NoWarnZones.java: " + old.strip().splitlines()[0]])
+    zones = zones.replace(old, new)
+
+out, missing = {}, []
+for name, what, old, new in EDITS:
+    path = up / name[1:] if name[0] == "/" else app / name
+    code = out.get(path) or (path.read_text(encoding="utf-8") if path.exists() else "")
+    out[path], n = re.subn(old, new, code, flags=re.M)
+    if n != 1:
+        missing.append(f"{name}: {what} (found {n} times)")
+if missing:
+    fail(missing)
+
+out[app / "NoWarnZones.java"] = zones
+for file in here.glob("*.java"):
+    out[app / file.name] = file.read_text(encoding="utf-8")
+out[tests / "MoreCamerasTest.java"] = (here / "test/MoreCamerasTest.java").read_text(encoding="utf-8")
+for path, code in out.items():
+    path.write_text(code, encoding="utf-8")
+print(f"applied: {len(EDITS)} changes, Blitzer.de paused in: " + (" ".join(codes) or "no country"))
