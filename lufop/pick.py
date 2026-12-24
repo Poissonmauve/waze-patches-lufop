@@ -47,19 +47,25 @@ def read(clone):
     def git(*args):
         return subprocess.run(["git", "-C", clone, *args], check=True, capture_output=True, text=True).stdout
 
+    def version_at(commit):
+        m = re.search(r"^version *= *(\S+)", git("show", commit + ":gradle.properties"), re.M)
+        return m.group(1) if m else ""
+
     history = {}
     for branch in ("origin/dev", "origin/main"):
         found = []  # oldest first: commit, time, version
         for line in reversed(git("log", "-n", "200", "--format=%H %ct", branch, "--", "gradle.properties").splitlines()):
             commit, at = line.split()
-            m = re.search(r"^version *= *(\S+)", git("show", commit + ":gradle.properties"), re.M)
-            if m and key(m.group(1)) and (not found or found[-1][2] != m.group(1)):
-                found.append((commit, int(at), m.group(1)))
+            version = version_at(commit)
+            if key(version) and (not found or found[-1][2] != version):
+                found.append((commit, int(at), version))
         found = found[reset(found):]
         for i, (commit, at, version) in enumerate(found):
             after = found[i + 1] if i + 1 < len(found) else None
-            # the last commit that still has this version, with its late fixes
-            last = git("rev-parse", (after[0] + "^") if after else branch).strip()
+            # The last commit that still has this version, with its late fixes. The next version may come in by a
+            # merge, whose first parent can be a much older one: only a parent with this very version will do.
+            ends = git("rev-parse", after[0] + "^@").split() if after else [git("rev-parse", branch).strip()]
+            last = next((c for c in ends if version_at(c) == version), commit)
             history[version] = (last, at, after[1] if after else None)
     return history
 
