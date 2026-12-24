@@ -94,6 +94,8 @@ EDITS = [
 
     ("/extensions/extension/src/test/java/org/ungoogled/ui/AllTests.java", "tests: ours run with theirs",
      r'^( *)runSuite\("BlitzerApiClientTest", 1\);\n', r'\1MoreCamerasTest.runAll();\n\g<0>'),
+    ("/scripts/build-v6-bundle.sh", "build: GitHub's own Java 21, the download is refused at times",
+     r'^curl -fsSL "https://api\.adoptium\.net/[^"]*" \\\n(?:.*\\\n)*.*\n', 'cp -a "$JAVA_HOME_21_X64/." "$TC_DIR/jdk21/"\n'),
     ("/scripts/build-v6-bundle.sh", "bundle: a name of its own in Morphe Manager",
      r"'Name: Google Maps \+ Live Blitzer\.de Speed Cameras'", "'Name: Google Maps + Radarbot + Lufop + Blitzer.de'"),
 ]
