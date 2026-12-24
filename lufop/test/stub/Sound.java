@@ -8,4 +8,9 @@ public final class Sound {
     public static void tone(String category, int type, int ms) {
         beeps++;
     }
+
+    /** Forsigh after 0.30.81: a series counts once. */
+    public static void tone(String category, int type, int ms, int times) {
+        beeps++;
+    }
 }

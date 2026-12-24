@@ -26,7 +26,8 @@ or pass it. When the camera's own limit is not known, the road's limit in Waze c
 2. If you already have Forsigh's own source, turn it off for Waze: this one contains all of its patches.
 3. Patch Waze (version recommended by Morphe) with at least **Speed cameras**, **Lufop danger zones** and **Driving
    assistant** (it knows the road's limit).
-4. In Waze: Settings → **Forsigh Patches** → **Alerts**. Three rows, Radarbot, Lufop and Blitzer.de, say how many cameras
+4. In Waze: Settings → **Forsigh Patches** → **Alerts**. Turn **Speed cameras** on: it is off at first, and without it no
+   source works. Three rows, Radarbot, Lufop and Blitzer.de, say how many cameras
    each one has and how fresh they are. Tap **Lufop** to import its file.
 
 Morphe Manager tells you when there is an update. The "Pre-release" switch of the source gives Forsigh's newest version

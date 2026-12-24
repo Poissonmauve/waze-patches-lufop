@@ -190,6 +190,16 @@ public class Checks {
         int[] red = RadarExtras.withLimit(cam(2000, 0, "S", RadarExtras.LUFOP));
         check("a red-light camera keeps its name with the road's limit",
                 red[2] == 50 && Radars.title(red).equals(Texts.cameraTitle("S", 0)));
+        boolean reminder = Arrays.stream(Radars.class.getDeclaredFields()).anyMatch(f -> f.getName().equals("reminded"));
+        if (reminder) { // Forsigh after 0.30.81
+            cameras(cam(2000, 50, "F", 1));
+            PREFS.put("drv_cam_always", true);
+            beeps = drive(true, 0, 45);
+            check("Forsigh's reminder within the limit", beeps.size() == 2 && beeps.get(1) >= 1500 && beeps.get(1) < 1530);
+            beeps = drive(true, 0, m -> m < 1300 ? 72 : 45);
+            check("its reminder also after slowing down far away", beeps.get(beeps.size() - 1) >= 1500);
+            PREFS.remove("drv_cam_always");
+        }
         PREFS.put("drv_cam_beep", false);
         check("beeps switched off in Forsigh's settings", drive(true, 50, 72).isEmpty());
         PREFS.remove("drv_cam_beep");
