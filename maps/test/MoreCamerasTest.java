@@ -218,6 +218,13 @@ final class MoreCamerasTest {
         set(MoreCameras.class, "wokenAt", 0);
     }
 
+    /** Until no request to Blitzer.de is under way any more. */
+    static void waitForBlitzer() throws Exception {
+        java.lang.reflect.Field busy = MobileSpeedCameras.class.getDeclaredField("busy");
+        busy.setAccessible(true);
+        for (int i = 0; i < 1200 && busy.getBoolean(null); i++) Thread.sleep(50);
+    }
+
     private static void set(Class<?> of, String name, long value) throws Exception {
         java.lang.reflect.Field field = of.getDeclaredField(name);
         field.setAccessible(true);
