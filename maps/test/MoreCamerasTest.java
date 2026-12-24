@@ -148,6 +148,8 @@ final class MoreCamerasTest {
         for (boolean route : new boolean[] {true, false}) {
             TestHarness.resetAllState();
             clock();
+            // they would still be playing, one after the other, during the next tests, which count sounds
+            MobileSpeedCameras.MOBILE_SOUND = Chime.SOUND_SILENT;
             MobileSpeedCameras.clearWatcherWake();
             rows(Collections.singletonList(camera), Collections.<int[]>emptyList());
             MobileSpeedCameras.WATCHER = !route;
