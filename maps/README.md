@@ -37,6 +37,7 @@ in the app's *Waze & external data source* page.
 | `apply.py` | the lines of v1rtu0s' code we change, each with its reason; adds the files below |
 | `MoreCameras.java` | Radarbot and Lufop: loading, merging, settings rows |
 | `OverLimit.java` | the beeps |
+| `AlertCard.java` | the alert notification: its permission, and its distance kept up to date |
 | `test/MoreCamerasTest.java` | drives v1rtu0s' real code past every kind of camera, with and without a route, and counts the beeps |
 
 [The workflow](../.github/workflows/maps.yml) follows v1rtu0s every 6 hours. When a line no longer fits, `apply.py` names it.
