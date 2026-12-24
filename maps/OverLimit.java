@@ -48,6 +48,7 @@ final class OverLimit {
         if (!Float.isNaN(heading) && MobileSpeedCameras.angleDiff(
                 MobileSpeedCameras.bearingDeg(lat, lng, cam.lat, cam.lng), heading) > 90) return;
         aheadAt = SystemClock.elapsedRealtime();
+        AlertCard.ahead(cam, metres);
         tick(cam, metres, speedMs, true);
     }
 

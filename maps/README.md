@@ -1,6 +1,6 @@
 # Google Maps : les mêmes radars que dans notre Waze
 
-*(English below.)* **Essayé sur un émulateur Android 15, pas encore sur un téléphone.** Si Maps est en arrière-plan, écran éteint, les bips sonnent mais Android empêche Maps de s'ouvrir.
+*(English below.)* **Essayé sur un émulateur Android 15, pas encore sur un téléphone.** Si Maps est en arrière-plan, les bips sonnent et une notification montre le radar : Android empêche Maps de s'ouvrir seul.
 
 Les [patchs Google Maps de v1rtu0s](https://github.com/v1rtu0s/morphe-googlemaps-blitzer) apportent Blitzer.de en direct sur la
 carte et en navigation. Ce dossier y ajoute ce que notre Waze a en plus :
@@ -19,14 +19,14 @@ carte et en navigation. Ce dossier y ajoute ce que notre Waze a en plus :
    du Google Maps d'origine.
 3. Dans l'appli : photo de profil → **Waze & external data source** → activer **Enable live speed traps**. Plus bas, sous *Data
    sources* : une ligne **Radarbot** et une ligne **Lufop** (la toucher pour choisir le fichier).
-4. Pour être averti sans itinéraire, activer aussi le mode **Watcher**.
+4. Pour être averti sans itinéraire, activer aussi le mode **Watcher** : le bouton radar sur la carte. Accepter les notifications.
 
 Avertir des contrôles de vitesse est interdit dans certains pays, dont la Suisse, la France et l'Allemagne : voir
 [Avant de rouler](../README.fr.md#avant-de-rouler). `lufop/exceptions.txt` met Blitzer.de en pause ici comme dans Waze.
 
 ## In English
 
-v1rtu0s' Google Maps patches (live Blitzer.de), plus Radarbot, Lufop and the alerts of our Waze. Tried on an Android 15 emulator, not on a phone yet. With Maps in the background and the screen off, the beeps play but Android keeps Maps from opening. Add the
+v1rtu0s' Google Maps patches (live Blitzer.de), plus Radarbot, Lufop and the alerts of our Waze. Tried on an Android 15 emulator, not on a phone yet. With Maps in the background, the beeps play and a notification shows the camera: Android keeps Maps from opening by itself. Add the
 address above to Morphe Manager as a remote source, patch Google Maps 26.36.04.973607363, then switch on *Enable live speed traps*
 in the app's *Waze & external data source* page.
 
@@ -37,6 +37,7 @@ in the app's *Waze & external data source* page.
 | `apply.py` | the lines of v1rtu0s' code we change, each with its reason; adds the files below |
 | `MoreCameras.java` | Radarbot and Lufop: loading, merging, settings rows |
 | `OverLimit.java` | the beeps |
+| `AlertCard.java` | the alert notification: its permission, and its distance kept up to date |
 | `test/MoreCamerasTest.java` | drives v1rtu0s' real code past every kind of camera, with and without a route, and counts the beeps |
 
 [The workflow](../.github/workflows/maps.yml) follows v1rtu0s every 6 hours. When a line no longer fits, `apply.py` names it.
