@@ -1,6 +1,6 @@
 # Google Maps : les mêmes radars que dans notre Waze
 
-*(English below.)* **Pas encore essayé sur un téléphone** : le code est testé, l'appli patchée ne l'est pas.
+*(English below.)* **Essayé sur un émulateur Android 15, pas encore sur un téléphone.** Si Maps est en arrière-plan, écran éteint, les bips sonnent mais Android empêche Maps de s'ouvrir.
 
 Les [patchs Google Maps de v1rtu0s](https://github.com/v1rtu0s/morphe-googlemaps-blitzer) apportent Blitzer.de en direct sur la
 carte et en navigation. Ce dossier y ajoute ce que notre Waze a en plus :
@@ -26,7 +26,7 @@ Avertir des contrôles de vitesse est interdit dans certains pays, dont la Suiss
 
 ## In English
 
-v1rtu0s' Google Maps patches (live Blitzer.de), plus Radarbot, Lufop and the alerts of our Waze. Not tried on a phone yet. Add the
+v1rtu0s' Google Maps patches (live Blitzer.de), plus Radarbot, Lufop and the alerts of our Waze. Tried on an Android 15 emulator, not on a phone yet. With Maps in the background and the screen off, the beeps play but Android keeps Maps from opening. Add the
 address above to Morphe Manager as a remote source, patch Google Maps 26.36.04.973607363, then switch on *Enable live speed traps*
 in the app's *Waze & external data source* page.
 
