@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.38",
+  "version": "1.0.45",
   "patches": [
     {
       "name": "Accept AARE as car host",
@@ -1823,7 +1823,7 @@
     },
     {
       "name": "Speed cameras everywhere",
-      "description": "Turns on Waze's danger-zone layer and extra camera alert flags and runs our Speed cameras feed for exact camera pins and alerts where Waze only sends zones. Switch in Forsigh Patches (starts off; check local law).",
+      "description": "Turns on Waze's danger-zone layer and runs our Speed cameras feed for exact camera pins and alerts where Waze only sends zones. Switch in Forsigh Patches (starts off; check local law).",
       "default": true,
       "category": "Map & Alerts",
       "dependencies": [

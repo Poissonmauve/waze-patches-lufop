@@ -1,3 +1,9 @@
+# [1.0.45](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.45) (2026-12-24)
+
+### Bug Fixes
+
+* beeps over the limit keep working with Forsigh's next version (#12)
+
 # [1.0.38](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.38) (2026-12-23)
 
 ### Features
