@@ -24,7 +24,8 @@ entry of `EDITS`, nothing else.
 
 ## Change something
 
-1. Open a pull request against `main`. The build and all the tests run on it; nothing is published.
+1. Open a pull request against `main`. The build and all the tests run on it, with the Forsigh version of
+   each channel; nothing is published.
 2. Write what users will notice as a line `feat: ...` or `fix: ...` in the commit message: it goes into the changelog.
 3. Something new gets a check in `Checks.java` or `test_scripts.py`.
 

@@ -1,5 +1,5 @@
 """Tests of pick.py, changelog.py, health.py and circuit.py. Run: python3 -m unittest discover lufop/test"""
-import datetime, pathlib, sys, unittest
+import datetime, pathlib, subprocess, sys, tempfile, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 import changelog, circuit, health, pick
@@ -40,6 +40,34 @@ class Pick(unittest.TestCase):
 
     def test_version_gone(self):
         self.assertEqual(pick.choose(self.H, "0.30.70", 3 * D + 60)[0], "0.30.80-dev.1")
+
+    def test_version_released_by_a_merge(self):
+        """Forsigh's 0.30.80: a merge into a main that still had 0.30.79. dev.6 is the merged side, late fix included."""
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args):
+                return subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                                      check=True, capture_output=True, text=True).stdout.strip()
+
+            def commit(version, *args):
+                pathlib.Path(folder, "gradle.properties").write_text(f"version = {version}\n")
+                git("add", "-A")
+                git("commit", "-q", "--allow-empty", "-m", version, *args)
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q", "-b", "main")
+            commit("0.30.79")
+            git("checkout", "-q", "-b", "dev")
+            commit("0.30.80-dev.6")
+            fixed = commit("0.30.80-dev.6")
+            git("checkout", "-q", "main")
+            commit("0.30.79")
+            git("merge", "-q", "--no-commit", "--no-ff", "-X", "theirs", "dev")
+            released = commit("0.30.80")
+            for branch in ("main", "dev"):
+                git("update-ref", "refs/remotes/origin/" + branch, branch)
+            history = pick.read(folder)
+            self.assertEqual(history["0.30.80-dev.6"][0], fixed)
+            self.assertEqual(history["0.30.80"][0], released)
 
 
 class Changelog(unittest.TestCase):

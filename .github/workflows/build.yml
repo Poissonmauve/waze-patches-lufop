@@ -7,7 +7,7 @@ name: Build
 # (lufop/apply.py), build, test (lufop/test), publish a release and point the channel's patches-bundle.json at it.
 # All or nothing: if one change no longer fits, or one test fails, nothing is published and everyone stays on the
 # last good version. The run stays green (no daily failure e-mail); one issue per channel says why, and closes by itself.
-# On a pull request: build and tests only. Only GITHUB_TOKEN is needed.
+# On a pull request: build and tests only, on both Forsigh versions. Only GITHUB_TOKEN is needed.
 
 on:
   schedule:
@@ -53,7 +53,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        channel: ${{ fromJSON(github.event_name == 'pull_request' && '["stable"]' || '["stable","dev"]') }}
+        channel: [stable, dev]
     env:
       CHANNEL: ${{ matrix.channel }}
       BRANCH: ${{ matrix.channel == 'stable' && 'main' || 'dev' }}
