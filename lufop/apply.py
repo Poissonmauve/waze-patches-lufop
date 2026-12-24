@@ -54,10 +54,6 @@ EDITS = [
      r"shownCam = cam;", "shownCam = found;"),
     ("radars/Radars.java", "alert: the title of a camera without a limit",
      r"Texts\.cameraTitle\(typeOf\(cam\), cam\[2\]\)", "Texts.cameraTitle(typeOf(cam), RadarExtras.ownLimit(cam))"),
-    ("radars/Radars.java", "alert: beeps over the limit, for every camera, from the first alert until it is passed",
-     r'cam\[2\] > 0 && !"SC"\.equals\(typeOf\(cam\)\) && Math\.round\(speedMs \* 3\.6f\) > cam\[2\]\n'
-     r" *&& distance <= OVERSPEED_M\) \{",
-     "cam[2] > 0 && Math.round(speedMs * 3.6f) > cam[2] && distance > 0) {"),
     ("radars/Radars.java", "alert: beeps faster and faster",
      r"now - overspeedBeepAt >= OVERSPEED_BEEP_MS", "now - overspeedBeepAt >= RadarExtras.beepEvery(distance)"),
     ("radars/Radars.java", "alert: the source in the log",
@@ -96,6 +92,28 @@ EDITS = [
      r"Texts\.mapIconSource\(\)", "RadarExtras.source(cam, Texts.mapIconSource())"),
 ]
 
+# The same for code that differs between the Forsigh versions of our two channels: the first way whose lines are all
+# there is used. A way goes once no channel needs it any more.
+BEEPS = "alert: beeps over the limit, for every camera, from the first alert until it is passed"
+WAYS = [
+    [  # after 0.30.81
+        ("radars/Radars.java", BEEPS,
+         r'boolean over = cam\[2\] > 0 && !"SC"\.equals\(typeOf\(cam\)\) && Math\.round\(speedMs \* 3\.6f\) > cam\[2\];',
+         "boolean over = cam[2] > 0 && Math.round(speedMs * 3.6f) > cam[2] && distance > 0;"),
+        ("radars/Radars.java", BEEPS + ", not only close to it",
+         r"return over && near && repeatDue \?", "return over && repeatDue ?"),
+        ("radars/Radars.java", "alert: these beeps do not replace Forsigh's reminder close to the camera",
+         r"if \(reminds\(sound, fresh\)\) reminded = true;",
+         "if (reminds(sound, fresh) && distance <= OVERSPEED_M) reminded = true;"),
+    ],
+    [  # up to 0.30.81
+        ("radars/Radars.java", BEEPS,
+         r'cam\[2\] > 0 && !"SC"\.equals\(typeOf\(cam\)\) && Math\.round\(speedMs \* 3\.6f\) > cam\[2\]\n'
+         r" *&& distance <= OVERSPEED_M\) \{",
+         "cam[2] > 0 && Math.round(speedMs * 3.6f) > cam[2] && distance > 0) {"),
+    ],
+]
+
 
 def fail(lines):
     sys.exit("NOT APPLIED\n" + "\n".join("- " + line for line in lines))
@@ -123,6 +141,12 @@ if len(sys.argv) > 2:
          r'VALUE = "([^"]+)"', rf'VALUE = "{version} · Forsigh \1"'),
     ]
 
+def fits(way):
+    return all((app / name).exists() and len(re.findall(old, (app / name).read_text(encoding="utf-8"), re.M)) == 1
+               for name, _, old, _ in way)
+
+
+EDITS += next((way for way in WAYS if fits(way)), WAYS[0])
 out, missing = {}, []
 for name, what, old, new in EDITS:
     path = up / name[1:] if name[0] == "/" else app / name
