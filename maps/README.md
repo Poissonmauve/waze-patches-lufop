@@ -7,8 +7,10 @@ carte et en navigation. Ce dossier y ajoute ce que notre Waze a en plus :
 
 - **Radarbot** : radars fixes et emplacements habituels des mobiles, chargés tout seuls pour le pays où tu es ;
 - **Lufop** : à partir du même fichier zip que pour Waze ;
-- **les bips de notre Waze** : un à l'approche, puis, au-dessus de la limite, toutes les 3 secondes, toutes les 2 à partir de
-  500 m, chaque seconde à partir de 200 m, jusqu'à ce qu'on ralentisse ou qu'il soit passé ;
+- **une alerte pour la moto** : grande carte lisible d'un coup d'œil et cadre autour de l'écran, ambre sous la limite, rouge
+  au-dessus ; trois bips aigus à l'approche et de nouveau à 500 m, le radar annoncé à voix haute avec sa distance et sa limite,
+  une vibration ; puis, au-dessus de la limite, un bip toutes les 3 secondes, toutes les 2 à partir de 500 m, chaque seconde à
+  partir de 200 m, jusqu'à ce qu'on ralentisse ou qu'il soit passé. La carte prévient si le volume est coupé ou faible ;
 - pas d'alerte pour un radar connu pour surveiller l'autre sens.
 
 ## Installer
@@ -36,7 +38,9 @@ in the app's *Waze & external data source* page.
 |---|---|
 | `apply.py` | the lines of v1rtu0s' code we change, each with its reason; adds the files below |
 | `MoreCameras.java` | Radarbot and Lufop: loading, merging, settings rows |
-| `OverLimit.java` | the beeps |
+| `OverLimit.java` | when it beeps |
+| `Loud.java` | the beeps themselves, the voice, the vibration |
+| `BigAlert.java` | the large card and the frame round the screen |
 | `AlertCard.java` | the alert notification: its permission, and its distance kept up to date |
 | `test/MoreCamerasTest.java` | drives v1rtu0s' real code past every kind of camera, with and without a route, and counts the beeps |
 

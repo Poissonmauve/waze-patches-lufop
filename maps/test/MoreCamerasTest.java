@@ -29,6 +29,7 @@ final class MoreCamerasTest {
             formats();
             download();
             merge();
+            sound();
             drive("a Radarbot camera, over the limit", cam(52.5090, F, 50, -1), 20, true, true);
             drive("a Radarbot camera, within the limit", cam(52.5090, F, 80, -1), 20, true, false);
             drive("a slow zone, more than 24 seconds", cam(52.5090, F, 30, -1), 11, true, true);
@@ -142,6 +143,41 @@ final class MoreCamerasTest {
         TestHarness.assertContains(MobileSpeedCameras.label(all.get(1)), "50 km/h · Radarbot", "the source is named");
         TestHarness.assertTrue(MobileSpeedCameras.passesTypeAndConfirmFilter(all.get(1), 3, true, false),
                 "a fixed camera is shown with Blitzer.de's mobile ones alone");
+    }
+
+    private static void sound() {
+        TestHarness.resetAllState();
+        MobileSpeedCameras.MobileCamera live = TestHarness.makeCam(
+                "blz:1", 52.5, 13.4, MobileSpeedCameras.KIND_FIXED_SPEED, "50 km/h", 50, "A1", 1);
+        java.util.Locale before = java.util.Locale.getDefault();
+        try {
+            java.util.Locale.setDefault(java.util.Locale.FRANCE);
+            TestHarness.assertEquals("Radar fixe dans 600 mètres. Limite 50.", Loud.words(live, 618), "spoken");
+            TestHarness.assertEquals("Radar fixe dans 250 mètres. Limite 50.", Loud.words(live, 262), "spoken, near");
+            TestHarness.assertEquals("620 m · Radar fixe · 50", AlertCard.title(live, 618), "the notification");
+            TestHarness.assertEquals("1,2 km", MoreCameras.distance(1190), "far");
+        } finally {
+            java.util.Locale.setDefault(before);
+        }
+        MobileSpeedCameras.MOBILE_SOUND = Chime.SOUND_SILENT;
+        for (int first : new int[] {700, 600}) {
+            int start = OverLimit.beeps;
+            OverLimit.started(live, first, true);
+            for (int left = first; left > 0; left -= 10) {
+                SystemClock.advanceTestMs(1000);
+                OverLimit.tick(live, left, 10, true);
+            }
+            TestHarness.assertEquals(first == 700 ? 2 : 1, OverLimit.beeps - start, "within the limit, first at " + first + " m");
+        }
+        short[] three = Loud.beeps(3);
+        TestHarness.assertEquals(44100 * 1185 / 1000, three.length + 1, "three beeps, in samples");
+        int peak = 0;
+        for (short v : three) peak = Math.max(peak, Math.abs(v));
+        TestHarness.assertTrue(peak > 29000 && peak < 32767, "loud, not clipped: " + peak);
+        SystemClock.advanceTestMs(60_000);
+        TestHarness.assertEquals(17640, Loud.lead(three).length - three.length, "a lead after a rest");
+        SystemClock.advanceTestMs(1_000);
+        TestHarness.assertTrue(three == Loud.lead(three), "none between two beeps");
     }
 
     /** One kilometre northwards, at {@code speed} m/s, past the camera, on a route and then without one. */

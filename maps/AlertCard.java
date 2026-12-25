@@ -28,6 +28,7 @@ final class AlertCard {
 
     /** From the Maps screen, with Watcher on. Asks once: afterwards only when the driver switches Watcher on ({@code now}). */
     static void ask(Context c, boolean now) {
+        Loud.warmUp(c);
         try {
             if (Build.VERSION.SDK_INT < 33 || !(c instanceof Activity) || !MobileSpeedCameras.WATCHER
                     || !MobileSpeedCameras.AA_ALERTS || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
@@ -39,6 +40,12 @@ final class AlertCard {
         } catch (Throwable t) {
             Log.w("UA", "alert card: permission not asked for", t);
         }
+    }
+
+    /** The distance first: it is read in passing, and all that a small screen may leave. */
+    static String title(MobileSpeedCameras.MobileCamera cam, double metres) {
+        int limit = OverLimit.limit(cam);
+        return MoreCameras.distance(metres) + " · " + MoreCameras.what(cam) + (limit > 0 ? " · " + limit : "");
     }
 
     /** On each position while the camera is ahead: the distance is written again, and the 20 seconds start over. */
