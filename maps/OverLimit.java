@@ -29,6 +29,7 @@ final class OverLimit {
     /** The first beeps have just sounded: the next one waits for their end, and for the voice's. */
     static void started(MobileSpeedCameras.MobileCamera cam, double metres, boolean loud) {
         beeps++;
+        if (!loud) AlertCard.onRoute(cam, metres);
         again = metres > 650 ? cam.id : "";
         beepAt = SystemClock.elapsedRealtime() + (Loud.first(cam, metres, loud) ? 4400 - every(metres) : 700);
     }

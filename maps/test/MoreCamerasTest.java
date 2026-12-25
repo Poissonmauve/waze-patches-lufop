@@ -155,6 +155,8 @@ final class MoreCamerasTest {
             TestHarness.assertEquals("Radar fixe dans 600 mètres. Limite 50.", Loud.words(live, 618), "spoken");
             TestHarness.assertEquals("Radar fixe dans 250 mètres. Limite 50.", Loud.words(live, 262), "spoken, near");
             TestHarness.assertEquals("620 m · Radar fixe · 50", AlertCard.title(live, 618), "the notification");
+            TestHarness.assertTrue(AlertCard.listens("a.b/a.b.C:com.honda.ms.dm.sab/x.Listener"), "RoadSync listens");
+            TestHarness.assertTrue(!AlertCard.listens("com.honda.ms.dm.sabre/x.Y") && !AlertCard.listens(null), "it does not");
             TestHarness.assertEquals("1,2 km", MoreCameras.distance(1190), "far");
         } finally {
             java.util.Locale.setDefault(before);
