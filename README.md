@@ -22,7 +22,7 @@ One camera per place: Radarbot's are never changed, a live camera goes before a 
 - over the limit, beeps every 3 seconds, every 2 from 500 m, every second from 200 m, until you slow down or pass it.
   When the camera's own limit is not known, the road's limit in Waze counts.
 
-The beeps follow the phone's media volume, and lower the music. The card shows 🔇 when that volume is under 30 %.
+The beeps follow the phone's media volume, and lower the music. The card shows 🔇 when that volume is under 50 %.
 
 ## Install
 

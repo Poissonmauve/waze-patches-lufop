@@ -2,6 +2,7 @@ package io.github.forsigh.waze.extension.audioapps.radars;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -17,7 +18,7 @@ import android.view.ViewGroup;
  */
 final class AlertCard {
     static final int WIDTH = 340, HEIGHT = 144; // dp
-    private static final int AMBER = 0xFFFFB300, RED = 0xFFC62828;
+    private static final int AMBER = 0xFFFFB300, RED = 0xFFC62828, YELLOW = 0xFFFFEB3B;
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static GradientDrawable frame;
     private static ViewGroup framed;
@@ -29,7 +30,8 @@ final class AlertCard {
         Context context = card.getContext();
         float dp = context.getResources().getDisplayMetrics().density, w = card.getWidth(), h = card.getHeight();
         boolean over = cam[2] > 0 && kmh > cam[2];
-        boolean night = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+        // not Waze's own screen: it keeps the theme it was opened with
+        boolean night = (Resources.getSystem().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         // a black card reflects the sun, an amber one dazzles at night
         int back = over ? RED : night ? 0xFF0B0B0D : AMBER, ink = over ? Color.WHITE : night ? AMBER : Color.BLACK;
@@ -54,8 +56,13 @@ final class AlertCard {
         float room = w - x - 14 * dp;
         text(c, Texts.distance(distance), x, 54 * dp, room, 54 * dp);
         text(c, Radars.title(cam), x, 82 * dp, room, 20 * dp);
-        text(c, (kmh < 0 ? "" : Texts.speed(kmh) + " " + Texts.speedUnit() + "  ·  ") + RadarExtras.name(cam)
-                + volume(context), x, 106 * dp, room, 18 * dp);
+        int volume = volume(context);
+        if (volume < 50) { // the beeps would hardly be heard: at a third of the volume they are 32 dB lower
+            text(c, "\uD83D\uDD07 " + volume + " %", x, 109 * dp, room, 26 * dp);
+        } else {
+            text(c, (kmh < 0 ? "" : Texts.speed(kmh) + " " + Texts.speedUnit() + "  ·  ") + RadarExtras.name(cam),
+                    x, 106 * dp, room, 18 * dp);
+        }
 
         // fills up as the camera gets closer
         float left = 14 * dp, right = w - left, top = h - 26 * dp, bottom = h - 12 * dp;
@@ -73,15 +80,14 @@ final class AlertCard {
         c.drawText(text, x, y, P);
     }
 
-    /** Said on the card when the beeps would not be heard. */
-    private static String volume(Context context) {
+    /** Of the beeps and the music, in percent. */
+    private static int volume(Context context) {
         AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-        int percent = 100 * am.getStreamVolume(AudioManager.STREAM_MUSIC) / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        return percent < 30 ? "  ·  \uD83D\uDD07 " + percent + " %" : "";
+        return 100 * am.getStreamVolume(AudioManager.STREAM_MUSIC) / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
     }
 
     /** Around the screen {@code card} is on; it covers no guidance, and is seen from the corner of the eye. */
-    static void frame(View card, boolean over, boolean white) {
+    static void frame(View card, boolean over, boolean flash) {
         if (!(card.getRootView() instanceof ViewGroup)) return;
         ViewGroup root = (ViewGroup) card.getRootView();
         if (framed != root) {
@@ -91,7 +97,8 @@ final class AlertCard {
             root.getOverlay().add(frame);
         }
         frame.setBounds(0, 0, root.getWidth(), root.getHeight());
-        frame.setStroke(Math.min(root.getWidth(), root.getHeight()) / 34, !over ? AMBER : white ? Color.WHITE : RED);
+        // yellow and red: white is lost on a map by day, black by night
+        frame.setStroke(Math.min(root.getWidth(), root.getHeight()) / 34, !over ? AMBER : flash ? YELLOW : RED);
     }
 
     static void unframe() {
