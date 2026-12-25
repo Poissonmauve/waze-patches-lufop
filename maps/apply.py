@@ -119,8 +119,6 @@ EDITS = [
      "tests: theirs really ask Blitzer.de once, and a slow answer failed the next ones",
      r"^( *)case 3: TransitAndNavLifecycleTest\.runAll\(\); break;\n",
      r"\1case 3: TransitAndNavLifecycleTest.runAll(); MoreCamerasTest.waitForBlitzer(); break;\n"),
-    ("/scripts/build-v6-bundle.sh", "build: GitHub's own Java 21, the download is refused at times",
-     r'^curl -fsSL "https://api\.adoptium\.net/[^"]*" \\\n(?:.*\\\n)*.*\n', 'cp -a "$JAVA_HOME_21_X64/." "$TC_DIR/jdk21/"\n'),
     ("/scripts/build-v6-bundle.sh", "bundle: a name of its own in Morphe Manager",
      r"'Name: Google Maps \+ Live Blitzer\.de Speed Cameras'", "'Name: Google Maps + Radarbot + Lufop + Blitzer.de'"),
 ]
