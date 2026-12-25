@@ -27,7 +27,7 @@ final class BigAlert {
     private static String quiet = "";
     private static long quietAt;
     private static Frame frame;
-    private static boolean tooFast;
+    private static boolean tooFast, behind;
 
     private BigAlert() {
     }
@@ -55,6 +55,7 @@ final class BigAlert {
         int limit = OverLimit.limit(cam), speed = Math.round(speedMs * 3.6f);
         boolean over = !passed && limit > 0 && speed > limit;
         tooFast = over;
+        behind = passed;
         // by day a black card would mirror the sun, at night an amber one would dazzle
         int back = passed ? GREEN : over ? RED : night ? BLACK : AMBER, ink = passed || over ? WHITE : night ? AMBER : BLACK;
         if (!passed) surround(card);
@@ -178,6 +179,7 @@ final class BigAlert {
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (behind) return; // the camera is passed: only the green card stays a moment
             line.setColor(!tooFast ? AMBER : SystemClock.elapsedRealtime() % 1000 < 500 ? RED : YELLOW);
             canvas.drawRect(0, 0, getWidth(), getHeight(), line);
         }
