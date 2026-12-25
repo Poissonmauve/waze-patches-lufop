@@ -74,6 +74,18 @@ EDITS = [
      r"\(land \? 74f : 82f\) \* d\)", "BigAlert.height(land) * d)"),
     ("MobileCameraOverlay.java", "alert card: its height, without a route",
      r"\(land \? 74f : 82f\) \* dd\)", "BigAlert.height(land) * dd)"),
+    ("MobileCameraOverlay.java", "alert card: on a route in landscape, narrower",
+     r"^( *)int maxW = Math\.round\(\(land \? 432f : 404f\) \* d\);\n", r"\1int maxW = Math.round((land ? 300f : 404f) * d);\n"),
+    ("MobileCameraOverlay.java", "alert card: on a route in landscape, clear of the directions at the left",
+     r"^( *)decor\.addView\(navAlertView, lp\);\n(?=(?:.*\n){2}.*-14f \* d\))", r"\1BigAlert.place(lp, land, d, in[2]);\n\g<0>"),
+    ("MobileCameraOverlay.java", "alert card: the same when the phone is turned",
+     r"^( *)navAlertView\.setLayoutParams\(lp\);\n(?=(?: *\}\n)+ *try \{ decor)", r"\1BigAlert.place(lp, land, d, in[2]);\n\g<0>"),
+    ("MobileWatcherService.java", "alert notification: in French, the distance",
+     r'I18n\.tr\(" m ahead", " m voraus"\)', 'AlertCard.text(" m ahead", " m voraus", " m devant toi")'),
+    ("MobileWatcherService.java", "alert notification: in French, very near",
+     r'I18n\.tr\("Ahead now", "Jetzt voraus"\)', 'AlertCard.text("Ahead now", "Jetzt voraus", "Juste devant toi")'),
+    ("MobileWatcherService.java", "alert notification: in French, its button",
+     r'I18n\.tr\("Dismiss", "Verwerfen"\)', 'AlertCard.text("Dismiss", "Verwerfen", "Fermer")'),
     ("MobileCameraOverlay.java", "alert card: no second, smaller distance at the left, which touched Maps' buttons",
      r"^( *)try \{ decor\.bringChildToFront\(navRailView\); \} catch \(Throwable ignored\) \{\}\n",
      r"\1navRailView.setVisibility(View.GONE);\n"),
@@ -201,9 +213,6 @@ out[app / "NoWarnZones.java"] = zones
 for file in here.glob("*.java"):
     out[app / file.name] = file.read_text(encoding="utf-8")
 out[tests / "MoreCamerasTest.java"] = (here / "test/MoreCamerasTest.java").read_text(encoding="utf-8")
-for file in (here / "test/shims").rglob("*.java"):
-    out[tests.parents[3] / "shims" / file.relative_to(here / "test/shims")] = file.read_text(encoding="utf-8")
 for path, code in out.items():
-    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(code, encoding="utf-8")
 print(f"applied: {len(EDITS)} changes, Blitzer.de paused in: " + (" ".join(codes) or "no country"))

@@ -198,7 +198,8 @@ final class Loud {
 
     private static void ended() {
         talkingUntil = SystemClock.elapsedRealtime() + 500;
-        MAIN.postDelayed(QUIET, 1000);
+        MAIN.removeCallbacks(QUIET);
+        MAIN.postDelayed(QUIET, HOLD_MS); // a beep may follow
     }
 
     private static final class Listener implements AudioManager.OnAudioFocusChangeListener {

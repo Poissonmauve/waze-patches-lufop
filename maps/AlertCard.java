@@ -46,6 +46,10 @@ final class AlertCard {
         }
     }
 
+    static String text(String en, String de, String fr) {
+        return MoreCameras.text(I18n.tr(en, de), fr);
+    }
+
     /** The distance first: it is read in passing, and all that a small screen may leave. */
     static String title(MobileSpeedCameras.MobileCamera cam, double metres) {
         int limit = OverLimit.limit(cam);

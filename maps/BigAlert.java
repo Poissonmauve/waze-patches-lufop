@@ -8,9 +8,11 @@ import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import java.util.Locale;
 
@@ -35,6 +37,12 @@ final class BigAlert {
     /** Of the card, in dp. */
     static float height(boolean landscape) {
         return landscape ? 124f : 156f;
+    }
+
+    /** On a route: in landscape the directions are at the left and Maps' buttons at the right, so between them. */
+    static void place(FrameLayout.LayoutParams lp, boolean landscape, float d, int rightInset) {
+        lp.gravity = Gravity.TOP | (landscape ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL);
+        lp.rightMargin = landscape ? rightInset + Math.round(76 * d) : 0;
     }
 
     /** False if it failed: the project's own card is drawn then. */
