@@ -180,6 +180,17 @@ jobs:
         if: github.event_name == 'pull_request' && steps.test.outcome != 'success'
         run: cat why.log; exit 1
 
+      # Branch try-stable or try-dev, one file, replaced each time; nothing points a phone at it by itself.
+      - name: The file to try on a phone before merging
+        if: github.event_name == 'pull_request'
+        continue-on-error: true # a pull request from a fork may not write here
+        run: |
+          mkdir try && cp dist/*.mpp try/waze.mpp && cd try && git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "$CHANNEL, pull request ${{ github.event.number }}, ${{ github.event.pull_request.head.sha }}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/try-$CHANNEL"
+
       - name: Proof that GitHub built it from this code
         if: github.event_name != 'pull_request' && steps.test.outcome == 'success'
         continue-on-error: true
