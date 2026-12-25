@@ -17,7 +17,8 @@ One camera per place: Radarbot's are never changed, a live camera goes before a 
 **Alerts, the same for every source and every kind of camera**, made to be seen and heard on a motorcycle:
 
 - three beeps when you get near, and three again 500 m before the camera, even within the limit;
-- a large card (limit, distance, kind, your speed, source) and a frame around the whole screen: amber (black after sunset) within the limit,
+- a large card (limit, distance, kind, your speed, source) and a frame around the whole screen: amber within the limit (a black card
+  after sunset),
   red over it, the frame flashing;
 - over the limit, beeps every 3 seconds, every 2 from 500 m, every second from 200 m, until you slow down or pass it.
   When the camera's own limit is not known, the road's limit in Waze counts.

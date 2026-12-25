@@ -46,6 +46,14 @@ final class RadarExtras {
         return cam == lent ? 0 : cam[2];
     }
 
+    /** True when the sun is down there: Waze's theme and the phone's may both say otherwise. Right to about 20 minutes. */
+    static boolean night(double lat, double lon, long time) {
+        double days = time / 86_400_000d; // since 1970
+        double tilt = Math.toRadians(-23.44) * Math.cos(2 * Math.PI * (days + 10) / 365.25);
+        double hour = 2 * Math.PI * (days % 1 + lon / 360 - 0.5), at = Math.toRadians(lat); // 0 at noon
+        return Math.sin(at) * Math.sin(tilt) + Math.cos(at) * Math.cos(tilt) * Math.cos(hour) < 0;
+    }
+
     // --- map ---
 
     /** Added to a sign's limit when the camera watches a red light. */
