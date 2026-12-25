@@ -198,6 +198,9 @@ out[app / "NoWarnZones.java"] = zones
 for file in here.glob("*.java"):
     out[app / file.name] = file.read_text(encoding="utf-8")
 out[tests / "MoreCamerasTest.java"] = (here / "test/MoreCamerasTest.java").read_text(encoding="utf-8")
+for file in (here / "test/shims").rglob("*.java"):
+    out[tests.parents[3] / "shims" / file.relative_to(here / "test/shims")] = file.read_text(encoding="utf-8")
 for path, code in out.items():
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(code, encoding="utf-8")
 print(f"applied: {len(EDITS)} changes, Blitzer.de paused in: " + (" ".join(codes) or "no country"))
