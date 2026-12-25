@@ -67,7 +67,7 @@ EDITS = [
      r"^( *removeCallbacks\(flashTick\);\n            \}\n)( *)invalidate\(\);\n",
      r"\1\2AlertCard.frame(this, flashing, flashWhite);\n\2invalidate();\n"),
     ("radars/Radars.java", "card: the frame flashes over the limit", r"^( *)flashWhite = !flashWhite;\n",
-     r"\g<0>\1AlertCard.frame(this, true, flashWhite);\n"),
+     r"\g<0>\1AlertCard.frame(Card.this, true, flashWhite);\n"),
     ("radars/Radars.java", "card: the frame goes with it", r"^( *)super\.onDetachedFromWindow\(\);\n",
      r"\1AlertCard.unframe();\n\g<0>"),
 
