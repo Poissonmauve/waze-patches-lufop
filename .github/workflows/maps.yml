@@ -80,6 +80,7 @@ jobs:
           BUNDLE_FILENAME: google-maps-radars-${{ steps.plan.outputs.version }}.mpp
         run: |
           python3 self/maps/apply.py upstream 2>&1 | tee why.log
+          export JAVA_HOME="$JAVA_HOME_21_X64" # their script takes the Java it finds; GitHub's default is an older one
           bash upstream/scripts/build-v6-bundle.sh 2>&1 | tee why.log
           grep -q "PASS: MoreCamerasTest" why.log
           grep -q "Live Speed Cameras" why.log # Morphe can read the bundle and lists the cameras
