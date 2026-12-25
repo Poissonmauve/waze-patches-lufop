@@ -180,6 +180,14 @@ jobs:
         if: github.event_name == 'pull_request' && steps.test.outcome != 'success'
         run: cat why.log; exit 1
 
+      - name: The file to try on a phone before merging
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: waze-${{ matrix.channel }}
+          path: dist/*.mpp
+          retention-days: 7
+
       - name: Proof that GitHub built it from this code
         if: github.event_name != 'pull_request' && steps.test.outcome == 'success'
         continue-on-error: true
