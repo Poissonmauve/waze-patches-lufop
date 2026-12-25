@@ -257,10 +257,18 @@ final class MoreCamerasTest {
     }
 
     /** Until no request to Blitzer.de is under way any more. */
-    static void waitForBlitzer() throws Exception {
-        java.lang.reflect.Field busy = MobileSpeedCameras.class.getDeclaredField("busy");
-        busy.setAccessible(true);
-        for (int i = 0; i < 1200 && busy.getBoolean(null); i++) Thread.sleep(50);
+    static void waitForBlitzer() {
+        try {
+            java.lang.reflect.Field net = MobileSpeedCameras.class.getDeclaredField("NET");
+            net.setAccessible(true);
+            // one thread: once this has run, so has all that was asked before, and what that asks of the main thread is queued
+            ((java.util.concurrent.ExecutorService) net.get(null)).submit(new Runnable() {
+                @Override public void run() {
+                }
+            }).get(60, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private static void set(Class<?> of, String name, long value) throws Exception {
