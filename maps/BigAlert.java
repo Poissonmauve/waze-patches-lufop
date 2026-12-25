@@ -20,7 +20,7 @@ import java.util.Locale;
  * from the corner of the eye. The same colours and beeps as in our Waze.
  */
 final class BigAlert {
-    private static final int AMBER = 0xFFFFB300, RED = 0xFFC62828, GREEN = 0xFF1B7F3B, WHITE = 0xFFFFFFFF, BLACK = 0xFF000000;
+    private static final int AMBER = 0xFFFFB300, RED = 0xFFC62828, GREEN = 0xFF1B7F3B, YELLOW = 0xFFFFEB3B, WHITE = 0xFFFFFFFF, BLACK = 0xFF000000;
     private static final Paint FILL = new Paint(Paint.ANTI_ALIAS_FLAG), RING = new Paint(Paint.ANTI_ALIAS_FLAG),
             TEXT = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final RectF BOX = new RectF();
@@ -126,7 +126,7 @@ final class BigAlert {
             if (MobileSpeedCameras.MOBILE_SOUND == Chime.SOUND_SILENT) quiet = "";
             else if (volume == 0) quiet = MoreCameras.text("No sound: volume 0", "Pas de son : volume à 0");
             else if (route && NavMute.muted()) quiet = MoreCameras.text("No sound: navigation muted", "Pas de son : guidage muet");
-            else if (volume * 4 <= max) quiet = MoreCameras.text("Volume is low", "Volume faible");
+            else if (volume * 2 <= max) quiet = MoreCameras.text("Volume is low", "Volume faible");
         } catch (Throwable ignored) {
         }
         return quiet;
@@ -178,7 +178,7 @@ final class BigAlert {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            line.setColor(!tooFast ? AMBER : SystemClock.elapsedRealtime() % 1000 < 500 ? RED : WHITE);
+            line.setColor(!tooFast ? AMBER : SystemClock.elapsedRealtime() % 1000 < 500 ? RED : YELLOW);
             canvas.drawRect(0, 0, getWidth(), getHeight(), line);
         }
     }
