@@ -46,11 +46,6 @@ final class RadarExtras {
         return cam == lent ? 0 : cam[2];
     }
 
-    /** Over the limit, a beep this often: faster and faster. Fixes come about every second. */
-    static long beepEvery(int metres) {
-        return metres > 500 ? 2900 : metres > 200 ? 1900 : 900;
-    }
-
     // --- map ---
 
     /** Added to a sign's limit when the camera watches a red light. */

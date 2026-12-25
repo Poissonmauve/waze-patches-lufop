@@ -170,36 +170,41 @@ public class Checks {
                     for (int own : new int[]{50, 0}) {
                         cameras(cam(2000, own, type, source));
                         if (!insists(drive(route, own > 0 ? 0 : 50, 72), 72)) bad.add(type + own + " too fast");
-                        if (drive(route, own > 0 ? 0 : 50, 48).size() != 1) bad.add(type + own + " within the limit");
+                        if (drive(route, own > 0 ? 0 : 50, 48).size() != 2) bad.add(type + own + " within the limit");
                     }
-                    if (drive(route, 0, 72).size() != 1) bad.add(type + " no limit known");
+                    if (drive(route, 0, 72).size() != 2) bad.add(type + " no limit known");
                 }
                 check("beeps, " + names[source] + ", every type, " + (route ? "on a route" : "free driving")
                         + (bad.isEmpty() ? "" : " " + bad), bad.isEmpty());
             }
         }
         cameras(cam(2000, 0, "ME", RadarExtras.LUFOP));
-        List<Integer> beeps = drive(true, 50, m -> m < 1500 ? 72 : 45);
-        check("slowing down stops the beeps", beeps.size() > 3 && beeps.get(beeps.size() - 1) <= 1500);
+        List<Integer> beeps = drive(true, 50, m -> m < 1700 ? 72 : 45);
+        check("slowing down stops the beeps", beeps.size() > 3 && beeps.get(beeps.size() - 1) <= 1700);
         beeps = drive(true, 50, m -> m < 1500 ? 45 : 72);
         check("speeding up near the camera starts them", beeps.size() > 5 && beeps.get(1) >= 1500 && beeps.get(1) < 1560);
         cameras(cam(1500, 0, "ME", RadarExtras.LUFOP), cam(1900, 50, "F", 1), cam(2300, 50, "FT", RadarExtras.BLITZER));
-        check("three cameras, three alerts", drive(true, 50, 45).size() == 3 && drive(false, 50, 45).size() == 3);
+        check("three cameras, three alerts, and no reminder when the first beeps were close", drive(true, 50, 45).size() == 4
+                && drive(false, 50, 45).size() == 4);
         cameras(cam(2000, 0, "S", RadarExtras.LUFOP));
         drive(true, 50, m -> m < 1900 ? 72 : 3000);
         int[] red = RadarExtras.withLimit(cam(2000, 0, "S", RadarExtras.LUFOP));
         check("a red-light camera keeps its name with the road's limit",
                 red[2] == 50 && Radars.title(red).equals(Texts.cameraTitle("S", 0)));
-        boolean reminder = Arrays.stream(Radars.class.getDeclaredFields()).anyMatch(f -> f.getName().equals("reminded"));
-        if (reminder) { // Forsigh after 0.30.81
-            cameras(cam(2000, 50, "F", 1));
-            PREFS.put("drv_cam_always", true);
-            beeps = drive(true, 0, 45);
-            check("Forsigh's reminder within the limit", beeps.size() == 2 && beeps.get(1) >= 1500 && beeps.get(1) < 1530);
-            beeps = drive(true, 0, m -> m < 1300 ? 72 : 45);
-            check("its reminder also after slowing down far away", beeps.get(beeps.size() - 1) >= 1500);
-            PREFS.remove("drv_cam_always");
-        }
+        cameras(cam(2000, 50, "F", 1));
+        int before = Sound.beeps;
+        beeps = drive(true, 0, 45);
+        check("within the limit: three beeps, and three again close to the camera", Sound.beeps - before == 6
+                && beeps.size() == 2 && beeps.get(1) >= 1500 && beeps.get(1) < 1530);
+        beeps = drive(true, 0, m -> m < 1300 ? 72 : 45);
+        check("the second three also after slowing down far away", beeps.get(beeps.size() - 1) >= 1500);
+        PREFS.put("drv_cam_always", false);
+        check("the second three switched off in Forsigh's settings", drive(true, 0, 45).size() == 1);
+        PREFS.remove("drv_cam_always");
+        SystemClock.now += 60_000;
+        short[] beep = new short[100];
+        check("a headset at rest is woken before a beep, not between two", AlertSound.wake(beep).length > 9000
+                && AlertSound.wake(beep) == beep);
         PREFS.put("drv_cam_beep", false);
         check("beeps switched off in Forsigh's settings", drive(true, 50, 72).isEmpty());
         PREFS.remove("drv_cam_beep");
@@ -259,9 +264,9 @@ public class Checks {
             List<Integer> b = beeps.get(i);
             int source = rows.get(i)[4], last = b.isEmpty() ? -1 : b.get(b.size() - 1);
             all.append("\n          ").append(RadarExtras.name(rows.get(i))).append(' ').append(Radars.typeOf(rows.get(i))).append(rows.get(i)[2]).append(": beeps at ").append(b);
-            good &= source == RadarExtras.LUFOP ? b.size() > 2 && last > 150 : source == RadarExtras.BLITZER ? b.size() > 10 && last < 60 : b.size() == 1;
+            good &= source == RadarExtras.LUFOP ? b.size() > 2 && last > 150 : source == RadarExtras.BLITZER ? b.size() > 10 && last < 60 : b.size() == (b.get(0) < 650 ? 1 : 2);
         }
-        check("circuit, " + (onRoute ? "on a route" : "free driving") + ": one beep within the limit, until slower, until the camera" + all, good);
+        check("circuit, " + (onRoute ? "on a route" : "free driving") + ": two alerts within the limit, until slower, until the camera" + all, good);
         LufopImportActivity.file(Contexts.app()).delete();
     }
 

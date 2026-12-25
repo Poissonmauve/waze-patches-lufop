@@ -54,16 +54,35 @@ EDITS = [
      r"shownCam = cam;", "shownCam = found;"),
     ("radars/Radars.java", "alert: the title of a camera without a limit",
      r"Texts\.cameraTitle\(typeOf\(cam\), cam\[2\]\)", "Texts.cameraTitle(typeOf(cam), RadarExtras.ownLimit(cam))"),
-    ("radars/Radars.java", "alert: beeps faster and faster",
-     r"now - overspeedBeepAt >= OVERSPEED_BEEP_MS", "now - overspeedBeepAt >= RadarExtras.beepEvery(distance)"),
     ("radars/Radars.java", "alert: the source in the log",
      r'"alert: " \+ title\(cam\) \+ " type="', '"alert: " + title(cam) + " (" + RadarExtras.name(cam) + ") type="'),
     ("radars/Radars.java", "card: the source, under the title (large card)",
      r"String sourceText = Texts\.sourceRadarbot\(\);",
      "String sourceText = RadarExtras.source(cam, Texts.sourceRadarbot());"),
-    ("radars/Radars.java", "card: the source, next to the distance (small card)",
-     r"Texts\.distance\(distance\)(, w / 2, by \+ bh / 2 \+ 5 \* dp, bw - 12 \* dp, 14 \* dp\);)",
-     r'Texts.distance(distance) + "  ·  " + RadarExtras.name(cam)\1'),
+    ("radars/Radars.java", "card: ours instead of the small one", r"^( *)drawCompact\(c\);",
+     r"\1AlertCard.draw(c, this, cam, distance, speed, warn);"),
+    ("radars/Radars.java", "card: its size", r"COMPACT_W = 176, COMPACT_H = 124;",
+     "COMPACT_W = AlertCard.WIDTH, COMPACT_H = AlertCard.HEIGHT;"),
+    ("radars/Radars.java", "card: a frame around the screen",
+     r"^( *removeCallbacks\(flashTick\);\n            \}\n)( *)invalidate\(\);\n",
+     r"\1\2AlertCard.frame(this, flashing, flashWhite);\n\2invalidate();\n"),
+    ("radars/Radars.java", "card: the frame flashes over the limit", r"^( *)flashWhite = !flashWhite;\n",
+     r"\g<0>\1AlertCard.frame(this, true, flashWhite);\n"),
+    ("radars/Radars.java", "card: the frame goes with it", r"^( *)super\.onDetachedFromWindow\(\);\n",
+     r"\1AlertCard.unframe();\n\g<0>"),
+
+    ("radars/Radars.java", "alert: our beeps instead of Forsigh's (to the end of the method)",
+     r'(\(lastRouteMode \? "on the route" : "free driving"\)\);\n)[\s\S]*?^    \}\n',
+     r"\1        }\n        AlertSound.onFix(cam, distance, Math.round(speedMs * 3.6f), fresh);\n    }\n"),
+    ("drive/DriveConfig.java", "alert: three beeps close to a camera, unless the driver switches them off",
+     r"if \(CAM_BEEP\.equals\(key\)\)", 'if (CAM_BEEP.equals(key) || "drv_cam_always".equals(key))'),
+    ("drive/Sound.java", "sound: higher, above the wind in a helmet (first note)", r"n1, 1050\.0, sr, 0\.85", "n1, 2000.0, sr, 0.9"),
+    ("drive/Sound.java", "sound: higher, above the wind in a helmet (second note)", r"n2, 1400\.0, sr, 0\.85", "n2, 2600.0, sr, 0.9"),
+    ("drive/Sound.java", "sound: the music is lowered, unless the driver switches that off",
+     r"return DriveConfig\.on\(DriveConfig\.DUCK\) && DriveConfig\.on\(DriveConfig\.DUCK_PREFIX \+ category\);",
+     "return ducks(category);"),
+    ("drive/Sound.java", "sound: a Bluetooth headset is woken first", r"playPcm\(context, pcm, duck, car\);",
+     f"playPcm(context, {RADARS}AlertSound.wake(pcm), duck, car);"),
 
     # Forsigh keeps one sign per grid cell: two at a cell's edge overlap while others with room are hidden.
     ("radars/MapIcons.java", "map: a real distance between two signs",
@@ -94,24 +113,12 @@ EDITS = [
 
 # The same for code that differs between the Forsigh versions of our two channels: the first way whose lines are all
 # there is used. A way goes once no channel needs it any more.
-BEEPS = "alert: beeps over the limit, for every camera, from the first alert until it is passed"
 WAYS = [
     [  # after 0.30.81
-        ("radars/Radars.java", BEEPS,
-         r'boolean over = cam\[2\] > 0 && !"SC"\.equals\(typeOf\(cam\)\) && Math\.round\(speedMs \* 3\.6f\) > cam\[2\];',
-         "boolean over = cam[2] > 0 && Math.round(speedMs * 3.6f) > cam[2] && distance > 0;"),
-        ("radars/Radars.java", BEEPS + ", not only close to it",
-         r"return over && near && repeatDue \?", "return over && repeatDue ?"),
-        ("radars/Radars.java", "alert: these beeps do not replace Forsigh's reminder close to the camera",
-         r"if \(reminds\(sound, fresh\)\) reminded = true;",
-         "if (reminds(sound, fresh) && distance <= OVERSPEED_M) reminded = true;"),
+        ("settings/ForsighSettingsActivity.java", "settings: the beeps close to a camera are shown as on",
+         r"DriveConfig\.CAM_ALWAYS, false, false\)", "DriveConfig.CAM_ALWAYS, true, false)"),
     ],
-    [  # up to 0.30.81
-        ("radars/Radars.java", BEEPS,
-         r'cam\[2\] > 0 && !"SC"\.equals\(typeOf\(cam\)\) && Math\.round\(speedMs \* 3\.6f\) > cam\[2\]\n'
-         r" *&& distance <= OVERSPEED_M\) \{",
-         "cam[2] > 0 && Math.round(speedMs * 3.6f) > cam[2] && distance > 0) {"),
-    ],
+    [],  # up to 0.30.81
 ]
 
 
@@ -146,7 +153,7 @@ def fits(way):
                for name, _, old, _ in way)
 
 
-EDITS += next((way for way in WAYS if fits(way)), WAYS[0])
+EDITS += next((way for way in WAYS if fits(way)))
 out, missing = {}, []
 for name, what, old, new in EDITS:
     path = up / name[1:] if name[0] == "/" else app / name

@@ -8,7 +8,8 @@ French or English, both are fine. / En français ou en anglais.
 |---|---|
 | `lufop/exceptions.txt` | countries where Blitzer.de is paused from the start |
 | `lufop/apply.py` | the lines of Forsigh's code we change, each with its reason; adds the files below |
-| `lufop/RadarExtras.java` | what alerts and map need to know about the added cameras: source, limit, beeps |
+| `lufop/RadarExtras.java` | what alerts and map need to know about the added cameras: source, limit |
+| `lufop/AlertCard.java`, `AlertSound.java` | the alert: the card and the frame around the screen; when it beeps |
 | `lufop/BlitzerLive.java`, `BlitzerSettings.java` | the live cameras, and their row in the settings |
 | `lufop/NoWarnZones.java` | country outlines; no upkeep |
 | `lufop/LufopImportActivity.java`, `LufopPatch.kt` | the import of Lufop's file, and its row in Morphe Manager |
