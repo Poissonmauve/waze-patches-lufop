@@ -26,12 +26,13 @@ final class OverLimit {
         roadAt = SystemClock.elapsedRealtime();
     }
 
-    /** The first beeps have just sounded: the next one waits for their end, and for the voice's. */
+    /** The first beeps have just sounded: the next one waits for their end. */
     static void started(MobileSpeedCameras.MobileCamera cam, double metres, boolean loud) {
         beeps++;
         if (!loud) AlertCard.onRoute(cam, metres);
         again = metres > 650 ? cam.id : "";
-        beepAt = SystemClock.elapsedRealtime() + (Loud.first(cam, metres, loud) ? 4400 - every(metres) : 700);
+        beepAt = SystemClock.elapsedRealtime() + 700;
+        Loud.first(cam, metres, loud);
     }
 
     /** In km/h, 0 if not known: the camera's, or the road's. */
@@ -42,7 +43,9 @@ final class OverLimit {
     /** On each position while a camera is ahead. {@code loud}: without a route, navigation's mute does not count. */
     static void tick(MobileSpeedCameras.MobileCamera cam, double metres, float speedMs, boolean loud) {
         long now = SystemClock.elapsedRealtime();
+        if (Loud.talking()) return;
         if (metres <= 500 && metres > 0 && again.equals(cam.id)) {
+            if (now - beepAt < 1500) return; // the one before is still sounding
             again = "";
             beepAt = now + 700;
             beeps++;

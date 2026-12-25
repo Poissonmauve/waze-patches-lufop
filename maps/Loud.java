@@ -29,6 +29,10 @@ final class Loud {
     private static final Quiet QUIET = new Quiet();
     /** Longer than the 3 seconds between two beeps: else the music comes back up between them, and covers the next one. */
     private static final long HOLD_MS = 3500;
+    private static final long TALK_MS = 8000;
+    /** Of its own: Android takes all requests without one for the same, and the end of a beep would end ours. */
+    private static final Listener LISTENER = new Listener();
+    private static volatile long talkingUntil;
     private static AudioFocusRequest focus;
     /** What was said last: for the tests. */
     static String said = "";
@@ -79,14 +83,19 @@ final class Loud {
         }
     }
 
-    /** With the first beeps. True if it will also be spoken: the next beep waits for its end. */
-    static boolean first(MobileSpeedCameras.MobileCamera cam, double metres, boolean loud) {
+    /** From the first beeps to just after the voice: a beep would cover it. */
+    static boolean talking() {
+        return SystemClock.elapsedRealtime() < talkingUntil;
+    }
+
+    /** With the first beeps. */
+    static void first(MobileSpeedCameras.MobileCamera cam, double metres, boolean loud) {
         vibrate(new long[] {0, 400, 150, 400, 150, 400});
-        if (MobileSpeedCameras.MOBILE_SOUND == Chime.SOUND_SILENT || (!loud && NavMute.muted())) return false;
+        if (MobileSpeedCameras.MOBILE_SOUND == Chime.SOUND_SILENT || (!loud && NavMute.muted())) return;
         said = words(cam, metres);
-        if (!ready || metres < 250) return false;
+        if (!ready || metres < 250) return;
+        talkingUntil = SystemClock.elapsedRealtime() + TALK_MS; // if its end is never told
         MAIN.postDelayed(new Say(said), LEAD_MS + 1350);
-        return true;
     }
 
     static void tooFast() {
@@ -128,14 +137,14 @@ final class Loud {
         MAIN.removeCallbacks(QUIET);
         try {
             AudioManager am = (AudioManager) Shapes.appContext().getSystemService(Context.AUDIO_SERVICE);
-            AudioFocusRequest before = focus;
-            focus = null;
             if (on) {
                 focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                        .setAudioAttributes(attributes()).build();
-                am.requestAudioFocus(focus);
+                        .setAudioAttributes(attributes()).setOnAudioFocusChangeListener(LISTENER, MAIN).build();
+                am.requestAudioFocus(focus); // replaces the one before
+            } else if (focus != null) {
+                am.abandonAudioFocusRequest(focus);
+                focus = null;
             }
-            if (before != null) am.abandonAudioFocusRequest(before);
         } catch (Throwable ignored) {
         }
     }
@@ -166,7 +175,7 @@ final class Loud {
         @Override
         public void run() {
             quieterMusic(true);
-            if (engine.speak(words, TextToSpeech.QUEUE_FLUSH, null, "more_cameras") != TextToSpeech.SUCCESS) quieterMusic(false);
+            if (engine.speak(words, TextToSpeech.QUEUE_FLUSH, null, "more_cameras") != TextToSpeech.SUCCESS) ended();
             else Log.i("UA", "alert voice: " + words);
         }
     }
@@ -178,12 +187,23 @@ final class Loud {
 
         @Override
         public void onDone(String id) {
-            MAIN.postDelayed(QUIET, 1000);
+            ended();
         }
 
         @Override
         public void onError(String id) {
-            MAIN.postDelayed(QUIET, 1000);
+            ended();
+        }
+    }
+
+    private static void ended() {
+        talkingUntil = SystemClock.elapsedRealtime() + 500;
+        MAIN.postDelayed(QUIET, 1000);
+    }
+
+    private static final class Listener implements AudioManager.OnAudioFocusChangeListener {
+        @Override
+        public void onAudioFocusChange(int change) {
         }
     }
 
