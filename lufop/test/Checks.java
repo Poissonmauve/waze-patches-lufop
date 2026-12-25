@@ -205,6 +205,11 @@ public class Checks {
         short[] beep = new short[100];
         check("a headset at rest is woken before a beep, not between two", AlertSound.wake(beep).length > 9000
                 && AlertSound.wake(beep) == beep);
+        long noon = 1_782_043_200_000L, half = 43_200_000L, winter = 1_797_854_400_000L; // 21 June, 21 December 2026, 12:00 UTC
+        check("the card is dark when the sun is down, and only then", !AlertCard.night(45.4, 9.2, noon)
+                && AlertCard.night(45.4, 9.2, noon + half) && !AlertCard.night(45.4, 9.2, noon + half * 7 / 12)
+                && AlertCard.night(45.4, 9.2, winter + half * 7 / 12) && AlertCard.night(37.8, -122.4, noon)
+                && !AlertCard.night(37.8, -122.4, noon + half));
         PREFS.put("drv_cam_beep", false);
         check("beeps switched off in Forsigh's settings", drive(true, 50, 72).isEmpty());
         PREFS.remove("drv_cam_beep");

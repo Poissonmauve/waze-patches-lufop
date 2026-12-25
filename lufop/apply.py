@@ -83,6 +83,8 @@ EDITS = [
     ("drive/Sound.java", "sound: the music is lowered, unless the driver switches that off",
      r"return DriveConfig\.on\(DriveConfig\.DUCK\) && DriveConfig\.on\(DriveConfig\.DUCK_PREFIX \+ category\);",
      "return ducks(category);"),
+    ("drive/Sound.java", "sound: the music stays low between two beeps, up to 3 s apart",
+     r"FOCUS_HOLD_MS = 1500;", "FOCUS_HOLD_MS = 3500;"),
     ("drive/Sound.java", "sound: a Bluetooth headset is woken first", r"playPcm\(context, pcm, duck, car\);",
      f"playPcm(context, {RADARS}AlertSound.wake(pcm), duck, car);"),
 

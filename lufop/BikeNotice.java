@@ -18,7 +18,8 @@ import android.util.Log;
  */
 final class BikeNotice {
     private static final String ROADSYNC = "com.honda.ms.dm.sab", CHANNEL = "roadsync_radars";
-    private static final int ID = 0x42494b45;
+    /** Another one for each camera: the same would only rewrite the message before. */
+    private static int id = 0x42494b45;
 
     private BikeNotice() {
     }
@@ -33,13 +34,14 @@ final class BikeNotice {
             channel.setSound(null, null);
             nm.createNotificationChannel(channel);
             // RoadSync may take a message for one only if it can be answered; an answer goes nowhere
-            PendingIntent nowhere = PendingIntent.getBroadcast(c, ID, new Intent(CHANNEL).setPackage(c.getPackageName()),
+            PendingIntent nowhere = PendingIntent.getBroadcast(c, 0, new Intent(CHANNEL).setPackage(c.getPackageName()),
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
             Notification.Action answer = new Notification.Action.Builder(null, "OK", nowhere)
                     .addRemoteInput(new RemoteInput.Builder("ok").setLabel("OK").build())
                     .setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY).build();
             long now = System.currentTimeMillis();
-            nm.notify(ID, new Notification.Builder(c, CHANNEL)
+            nm.cancel(id);
+            nm.notify(++id, new Notification.Builder(c, CHANNEL)
                     .setSmallIcon(android.R.drawable.ic_dialog_alert)
                     .setCategory(Notification.CATEGORY_MESSAGE)
                     .setWhen(now)
@@ -47,6 +49,7 @@ final class BikeNotice {
                     .setStyle(new Notification.MessagingStyle(new Person.Builder().setName("Waze").build())
                             .addMessage(Texts.distance(distance), now, new Person.Builder().setName(Radars.title(cam)).build()))
                     .build());
+            Log.v("ForsighRadars", "message for RoadSync: " + Radars.title(cam) + ", " + distance + " m");
         } catch (Throwable t) {
             Log.w("ForsighRadars", "no message for RoadSync: " + t);
         }
@@ -54,7 +57,7 @@ final class BikeNotice {
 
     static void gone() {
         try {
-            Contexts.app().getSystemService(NotificationManager.class).cancel(ID);
+            Contexts.app().getSystemService(NotificationManager.class).cancel(id);
         } catch (Throwable ignored) { // no screen, no notification
         }
     }
