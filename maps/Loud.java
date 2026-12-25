@@ -26,6 +26,9 @@ final class Loud {
     private static long soundAt;
     private static TextToSpeech engine;
     private static volatile boolean ready;
+    private static final Quiet QUIET = new Quiet();
+    /** Longer than the 3 seconds between two beeps: else the music comes back up between them, and covers the next one. */
+    private static final long HOLD_MS = 3500;
     private static AudioFocusRequest focus;
     /** What was said last: for the tests. */
     static String said = "";
@@ -115,15 +118,24 @@ final class Loud {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
     }
 
-    private static void quieterMusic(boolean on) {
+    /** After a beep, before it lets go of the music itself. */
+    static void hold() {
+        quieterMusic(true);
+        MAIN.postDelayed(QUIET, HOLD_MS);
+    }
+
+    private static synchronized void quieterMusic(boolean on) {
+        MAIN.removeCallbacks(QUIET);
         try {
             AudioManager am = (AudioManager) Shapes.appContext().getSystemService(Context.AUDIO_SERVICE);
-            if (focus != null) am.abandonAudioFocusRequest(focus);
+            AudioFocusRequest before = focus;
             focus = null;
-            if (!on) return;
-            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                    .setAudioAttributes(attributes()).build();
-            am.requestAudioFocus(focus);
+            if (on) {
+                focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(attributes()).build();
+                am.requestAudioFocus(focus);
+            }
+            if (before != null) am.abandonAudioFocusRequest(before);
         } catch (Throwable ignored) {
         }
     }
@@ -166,12 +178,12 @@ final class Loud {
 
         @Override
         public void onDone(String id) {
-            MAIN.post(new Quiet());
+            MAIN.postDelayed(QUIET, 1000);
         }
 
         @Override
         public void onError(String id) {
-            MAIN.post(new Quiet());
+            MAIN.postDelayed(QUIET, 1000);
         }
     }
 

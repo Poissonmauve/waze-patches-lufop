@@ -93,6 +93,9 @@ EDITS = [
 \2? synthBell(notes, noteMs, gapMs)
 \3: mode == SOUND_BLITZER_BEEP ? Loud.beeps(notes == null ? 3 : (int) notes[0]) : synthMobileSound(mode));
 """),
+    ("Chime.java", "sound: the music stays low between two beeps",
+     r"^( *)try \{ am\.abandonAudioFocusRequest\(focus\); \} catch \(Throwable ignored\) \{\}\n",
+     r"\1if (mode != MODE_BELL) Loud.hold();\n\g<0>"),
     ("MobileWatcherService.java", "alert notification: the distance first",
      r"^( *)String senderTitle = !speedNum\.isEmpty\(\)\n.*\n.*;\n", r"\1String senderTitle = AlertCard.title(cam, distM);\n"),
     ("MobileCameraOverlay.java", "alert notification: its permission, when Watcher is switched on",
