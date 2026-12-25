@@ -1,3 +1,11 @@
+# [1.0.56](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.56) (2026-12-25)
+
+### Features
+
+* alerts made for a motorcycle: a large card, a frame around the screen, and higher beeps that lower the music
+* three beeps at the first alert, and three more 500 m before the camera, even within the limit
+* each camera also as a message for Honda RoadSync, when that app may read notifications (not yet tried on a bike)
+
 # [1.0.45](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.45) (2026-12-24)
 
 ### Bug Fixes
