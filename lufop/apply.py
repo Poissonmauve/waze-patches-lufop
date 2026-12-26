@@ -73,9 +73,7 @@ EDITS = [
 
     ("radars/Radars.java", "alert: our beeps instead of Forsigh's (to the end of the method)",
      r'(\(lastRouteMode \? "on the route" : "free driving"\)\);\n)[\s\S]*?^    \}\n',
-     r"\1            BikeNotice.show(cam, distance);\n        }\n        AlertSound.onFix(cam, distance, Math.round(speedMs * 3.6f), fresh);\n    }\n"),
-    ("radars/Radars.java", "alert: the message for Honda RoadSync goes with it",
-     r"private static void hide\(\) \{\n", r"\g<0>        BikeNotice.gone();\n"),
+     r"\1        }\n        AlertSound.onFix(cam, distance, Math.round(speedMs * 3.6f), fresh);\n    }\n"),
     ("drive/DriveConfig.java", "alert: three beeps close to a camera, unless the driver switches them off",
      r"if \(CAM_BEEP\.equals\(key\)\)", 'if (CAM_BEEP.equals(key) || "drv_cam_always".equals(key))'),
     ("drive/Sound.java", "sound: higher, above the wind in a helmet (first note)", r"n1, 1050\.0, sr, 0\.85", "n1, 2000.0, sr, 0.9"),
