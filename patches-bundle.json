@@ -1,11 +1,11 @@
 {
- "created_at": "2026-12-26T08:32:47",
+ "created_at": "2026-12-26T13:03:51",
  "description": "Forsigh 0.30.81 + Lufop + Blitzer.de",
- "download_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/download/v1.0.65-dev/waze-forsigh-lufop-blitzer-1.0.65-dev.mpp",
+ "download_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/download/v1.0.67-dev/waze-forsigh-lufop-blitzer-1.0.67-dev.mpp",
  "signature_download_url": "",
- "version": "1.0.65-dev",
- "page_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.65-dev",
+ "version": "1.0.67-dev",
+ "page_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.67-dev",
  "forsigh": "0.30.81",
- "ours": "8dae6c6",
- "commit": "c109131fa8a9b83c63b47a864fd4ded416064625"
+ "ours": "45fcc2f",
+ "commit": "ad0ee6fcabc2910f21287073ee5325b761aba337"
 }
