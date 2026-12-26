@@ -258,23 +258,38 @@ final class MoreCameras {
         return cam.origin == LUFOP ? "Lufop" : "Radarbot";
     }
 
-    /** What it is and its limit: the alert card and the title of a tapped camera. */
+    /** What it is and its limit: the title of a tapped camera. */
     static String label(MobileSpeedCameras.MobileCamera cam) {
-        String what;
-        switch (part(cam, 3)) {
-            case "F": what = text("Fixed speed camera", "Radar fixe"); break;
-            case "S": what = text("Red-light camera", "Radar de feu rouge"); break;
-            case "SC": what = text("Average speed camera", "Radar tronçon"); break;
-            case "FT": what = text("Temporary speed camera", "Radar temporaire"); break;
-            case "U": what = text("Tunnel speed camera", "Radar de tunnel"); break;
-            case "ME": what = text("Usual place of mobile cameras", "Zone de radars mobiles"); break;
-            case "PN": what = text("Dangerous place", "Point dangereux"); break;
-            case "AR": what = text("Restricted access camera", "Caméra d'accès réservé"); break;
-            case "CM": what = text("Seat belt or phone camera", "Caméra ceinture ou téléphone"); break;
-            case "C": what = text("Traffic camera", "Caméra de contrôle"); break;
-            default: what = text("Possible camera", "Radar possible");
+        return what(cam) + (cam.vmax.isEmpty() ? "" : " · " + cam.vmax) + " · " + name(cam);
+    }
+
+    static String distance(double metres) {
+        if (metres >= 995) return String.format(Locale.getDefault(), "%.1f km", metres / 1000);
+        return Math.max(0, Math.round(metres / 10) * 10) + " m";
+    }
+
+    static String what(MobileSpeedCameras.MobileCamera cam) {
+        if (!ours(cam)) switch (cam.kind) {
+            case MobileSpeedCameras.KIND_FIXED_SPEED: return text("Fixed speed camera", "Radar fixe");
+            case MobileSpeedCameras.KIND_MOBILE_REDLIGHT: return text("Red-light camera", "Radar de feu rouge");
+            case MobileSpeedCameras.KIND_MOBILE_DISTANCE: return text("Distance check", "Contrôle de distance");
+            case MobileSpeedCameras.KIND_POLICE: return text("Police check", "Contrôle de police");
+            case MobileSpeedCameras.KIND_TRAILER: return text("Trailer camera", "Radar remorque");
+            default: return text("Mobile speed camera", "Radar mobile");
         }
-        return what + (cam.vmax.isEmpty() ? "" : " · " + cam.vmax) + " · " + name(cam);
+        switch (part(cam, 3)) {
+            case "F": return text("Fixed speed camera", "Radar fixe");
+            case "S": return text("Red-light camera", "Radar de feu rouge");
+            case "SC": return text("Average speed camera", "Radar tronçon");
+            case "FT": return text("Temporary speed camera", "Radar temporaire");
+            case "U": return text("Tunnel speed camera", "Radar de tunnel");
+            case "ME": return text("Usual place of mobile cameras", "Zone de radars mobiles");
+            case "PN": return text("Dangerous place", "Point dangereux");
+            case "AR": return text("Restricted access camera", "Caméra d'accès réservé");
+            case "CM": return text("Seat belt or phone camera", "Caméra ceinture ou téléphone");
+            case "C": return text("Traffic camera", "Caméra de contrôle");
+            default: return text("Possible camera", "Radar possible");
+        }
     }
 
     // --- settings ---

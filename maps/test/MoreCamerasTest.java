@@ -29,6 +29,7 @@ final class MoreCamerasTest {
             formats();
             download();
             merge();
+            sound();
             drive("a Radarbot camera, over the limit", cam(52.5090, F, 50, -1), 20, true, true);
             drive("a Radarbot camera, within the limit", cam(52.5090, F, 80, -1), 20, true, false);
             drive("a slow zone, more than 24 seconds", cam(52.5090, F, 30, -1), 11, true, true);
@@ -144,6 +145,48 @@ final class MoreCamerasTest {
                 "a fixed camera is shown with Blitzer.de's mobile ones alone");
     }
 
+    private static void sound() {
+        TestHarness.resetAllState();
+        MobileSpeedCameras.MobileCamera live = TestHarness.makeCam(
+                "blz:1", 52.5, 13.4, MobileSpeedCameras.KIND_FIXED_SPEED, "50 km/h", 50, "A 1", 1);
+        java.util.Locale before = java.util.Locale.getDefault();
+        try {
+            java.util.Locale.setDefault(java.util.Locale.FRANCE);
+            TestHarness.assertEquals("Radar fixe dans 600 mètres. Limite 50.", Loud.words(live, 618), "spoken");
+            TestHarness.assertEquals("Radar fixe dans 250 mètres. Limite 50.", Loud.words(live, 262), "spoken, near");
+            TestHarness.assertEquals("620 m · Radar fixe · 50", AlertCard.title(live, 618), "the notification");
+            TestHarness.assertTrue(AlertCard.listens("a.b/a.b.C:com.honda.ms.dm.sab/x.Listener"), "RoadSync listens");
+            TestHarness.assertTrue(!AlertCard.listens("com.honda.ms.dm.sabre/x.Y") && !AlertCard.listens(null), "it does not");
+            TestHarness.assertEquals("1,0 km devant toi \u00B7 A 1", AlertCard.body(live, 1040, ""), "no four digits: Android hides them");
+            MobileSpeedCameras.MobileCamera bare = TestHarness.makeCam(
+                    "blz:2", 52.5, 13.4, MobileSpeedCameras.KIND_FIXED_SPEED, "50 km/h", 50, "", 1);
+            TestHarness.assertEquals("360 m devant toi \u00B7 sur D 1 084", AlertCard.body(bare, 358, "ON D 1084"), "nor in a road");
+            TestHarness.assertEquals("360 m devant toi", AlertCard.body(bare, 358, "ROAD AHEAD"), "no English");
+            TestHarness.assertEquals("1,2 km", MoreCameras.distance(1190), "far");
+        } finally {
+            java.util.Locale.setDefault(before);
+        }
+        MobileSpeedCameras.MOBILE_SOUND = Chime.SOUND_SILENT;
+        for (int first : new int[] {700, 600}) {
+            int start = OverLimit.beeps;
+            OverLimit.started(live, first, true);
+            for (int left = first; left > 0; left -= 10) {
+                SystemClock.advanceTestMs(1000);
+                OverLimit.tick(live, left, 10, true);
+            }
+            TestHarness.assertEquals(first == 700 ? 2 : 1, OverLimit.beeps - start, "within the limit, first at " + first + " m");
+        }
+        short[] three = Loud.beeps(3);
+        TestHarness.assertEquals(44100 * 1185 / 1000, three.length + 1, "three beeps, in samples");
+        int peak = 0;
+        for (short v : three) peak = Math.max(peak, Math.abs(v));
+        TestHarness.assertTrue(peak > 29000 && peak < 32767, "loud, not clipped: " + peak);
+        SystemClock.advanceTestMs(60_000);
+        TestHarness.assertEquals(17640, Loud.lead(three).length - three.length, "a lead after a rest");
+        SystemClock.advanceTestMs(1_000);
+        TestHarness.assertTrue(three == Loud.lead(three), "none between two beeps");
+    }
+
     /** One kilometre northwards, at {@code speed} m/s, past the camera, on a route and then without one. */
     private static void drive(String what, int[] camera, int speed, boolean alert, boolean beeps) throws Exception {
         for (boolean route : new boolean[] {true, false}) {
@@ -219,10 +262,18 @@ final class MoreCamerasTest {
     }
 
     /** Until no request to Blitzer.de is under way any more. */
-    static void waitForBlitzer() throws Exception {
-        java.lang.reflect.Field busy = MobileSpeedCameras.class.getDeclaredField("busy");
-        busy.setAccessible(true);
-        for (int i = 0; i < 1200 && busy.getBoolean(null); i++) Thread.sleep(50);
+    static void waitForBlitzer() {
+        try {
+            java.lang.reflect.Field net = MobileSpeedCameras.class.getDeclaredField("NET");
+            net.setAccessible(true);
+            // one thread: once this has run, so has all that was asked before, and what that asks of the main thread is queued
+            ((java.util.concurrent.ExecutorService) net.get(null)).submit(new Runnable() {
+                @Override public void run() {
+                }
+            }).get(60, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private static void set(Class<?> of, String name, long value) throws Exception {
