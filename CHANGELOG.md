@@ -1,3 +1,9 @@
+# [1.0.68](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.68) (2026-12-26)
+
+### Other
+
+* Forsigh 0.30.80 (was 0.30.80-dev.6): [its changes](https://github.com/Forsigh/waze-patches/blob/dev/CHANGELOG.md)
+
 # [1.0.66](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.66) (2026-12-26)
 
 ### Bug Fixes
