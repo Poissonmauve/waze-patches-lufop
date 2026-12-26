@@ -85,11 +85,11 @@ final class AlertCard {
         return false;
     }
 
-    /** On a route the project posts nothing; the motorcycle still needs its message. */
+    /** On a route the project posts nothing, except on its own simulated drives; the motorcycle still needs its message. */
     static void onRoute(MobileSpeedCameras.MobileCamera cam, double metres) {
         try {
             Context c = Shapes.appContext();
-            if (!MobileSpeedCameras.AA_ALERTS || MobileSpeedCameras.debugNavActive || !once(c)
+            if (!MobileSpeedCameras.AA_ALERTS || GpsSpoofer.isSpoofEnabled() || !once(c)
                     || MobileWatcherService.isCarMode(c)) return;
             MobileWatcherService.postAaAlert(c, cam, metres, "");
         } catch (Throwable t) {
