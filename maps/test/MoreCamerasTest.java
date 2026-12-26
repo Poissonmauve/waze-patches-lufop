@@ -148,7 +148,7 @@ final class MoreCamerasTest {
     private static void sound() {
         TestHarness.resetAllState();
         MobileSpeedCameras.MobileCamera live = TestHarness.makeCam(
-                "blz:1", 52.5, 13.4, MobileSpeedCameras.KIND_FIXED_SPEED, "50 km/h", 50, "A1", 1);
+                "blz:1", 52.5, 13.4, MobileSpeedCameras.KIND_FIXED_SPEED, "50 km/h", 50, "A 1", 1);
         java.util.Locale before = java.util.Locale.getDefault();
         try {
             java.util.Locale.setDefault(java.util.Locale.FRANCE);
@@ -157,6 +157,11 @@ final class MoreCamerasTest {
             TestHarness.assertEquals("620 m · Radar fixe · 50", AlertCard.title(live, 618), "the notification");
             TestHarness.assertTrue(AlertCard.listens("a.b/a.b.C:com.honda.ms.dm.sab/x.Listener"), "RoadSync listens");
             TestHarness.assertTrue(!AlertCard.listens("com.honda.ms.dm.sabre/x.Y") && !AlertCard.listens(null), "it does not");
+            TestHarness.assertEquals("1,0 km devant toi \u00B7 A 1", AlertCard.body(live, 1040, ""), "no four digits: Android hides them");
+            MobileSpeedCameras.MobileCamera bare = TestHarness.makeCam(
+                    "blz:2", 52.5, 13.4, MobileSpeedCameras.KIND_FIXED_SPEED, "50 km/h", 50, "", 1);
+            TestHarness.assertEquals("360 m devant toi \u00B7 sur D 1 084", AlertCard.body(bare, 358, "ON D 1084"), "nor in a road");
+            TestHarness.assertEquals("360 m devant toi", AlertCard.body(bare, 358, "ROAD AHEAD"), "no English");
             TestHarness.assertEquals("1,2 km", MoreCameras.distance(1190), "far");
         } finally {
             java.util.Locale.setDefault(before);

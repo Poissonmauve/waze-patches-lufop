@@ -50,6 +50,20 @@ final class AlertCard {
         return MoreCameras.text(I18n.tr(en, de), fr);
     }
 
+    /** Under the title. {@code reason}: "ROAD AHEAD", "ON ROUTE" or "ON " and the name of the road. */
+    static String body(MobileSpeedCameras.MobileCamera cam, double metres, String reason) {
+        String where = !cam.street.isEmpty() ? cam.street : reason == null ? "" : reason;
+        if (cam.street.isEmpty() && !where.isEmpty() && !text("en", "de", "fr").equals("en"))
+            where = where.equals("ROAD AHEAD") || where.equals("ON ROUTE") || !where.startsWith("ON ") ? ""
+                    : text("on ", "auf ", "sur ") + where.substring(3);
+        return apart(MoreCameras.distance(metres) + text(" ahead", " voraus", " devant toi") + (where.isEmpty() ? "" : " \u00B7 " + where));
+    }
+
+    /** Android 15 takes four digits for a code, and hides the whole message from Honda RoadSync: "D 1084", "D 1 084". */
+    private static String apart(String words) {
+        return words.replaceAll("(\\d)(?=(\\d{3})+(?!\\d))", "$1 ");
+    }
+
     /** The distance first: it is read in passing, and all that a small screen may leave. */
     static String title(MobileSpeedCameras.MobileCamera cam, double metres) {
         int limit = OverLimit.limit(cam);
