@@ -275,6 +275,7 @@ public class Checks {
         LufopImportActivity.file(Contexts.app()).delete();
     }
 
+    @SuppressWarnings("unchecked")
     static void merge() throws Exception {
         int[] fixed = cam(100, 60, "F", 1);
         cameras(fixed, cam(120, 90, "F", RadarExtras.LUFOP), cam(130, 80, "FT", RadarExtras.BLITZER),
@@ -283,6 +284,36 @@ public class Checks {
         check("one camera per place, Radarbot's untouched, live before a Lufop zone", merged().length == 3
                 && all.contains(Arrays.toString(fixed)) && all.contains(Arrays.toString(cam(1020, 50, "FT", RadarExtras.BLITZER)))
                 && all.contains(Arrays.toString(cam(3000, 0, "ME", RadarExtras.LUFOP))));
+
+        // one list is being merged while a country arrives: the country must stay
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1), go = new java.util.concurrent.CountDownLatch(1);
+        Map<String, List<int[]>> countries = (Map<String, List<int[]>>) get(Radars.class, "rbRows");
+        countries.put("it", new ArrayList<int[]>(Collections.singletonList(cam(0, 50, "F", 1))) {
+            @Override
+            public java.util.Iterator<int[]> iterator() {
+                if (started.getCount() > 0) { // the first merge only
+                    started.countDown();
+                    try {
+                        go.await();
+                    } catch (InterruptedException ignored) {
+                    }
+                }
+                return super.iterator();
+            }
+        });
+        Thread older = new Thread(Radars::rebuild), newer = new Thread(Radars::rebuild);
+        older.start();
+        started.await();
+        synchronized (get(Radars.class, "LOCK")) {
+            countries.put("ch", Collections.singletonList(cam(5000, 80, "F", 1)));
+        }
+        newer.start();
+        newer.join(300);
+        go.countDown();
+        older.join();
+        newer.join();
+        check("a country that arrives during a merge stays", Arrays.deepToString(merged()).contains(Arrays.toString(cam(5000, 80, "F", 1))));
+        countries.remove("ch");
 
         Method learn = WazeCameras.class.getDeclaredMethod("learn", int[].class, boolean.class);
         learn.setAccessible(true);
