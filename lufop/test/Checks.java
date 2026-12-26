@@ -288,10 +288,11 @@ public class Checks {
         // one list is being merged while a country arrives: the country must stay
         java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1), go = new java.util.concurrent.CountDownLatch(1);
         Map<String, List<int[]>> countries = (Map<String, List<int[]>>) get(Radars.class, "rbRows");
+        Object lock = get(Radars.class, "LOCK");
         countries.put("it", new ArrayList<int[]>(Collections.singletonList(cam(0, 50, "F", 1))) {
             @Override
             public java.util.Iterator<int[]> iterator() {
-                if (started.getCount() > 0) { // the first merge only
+                if (started.getCount() > 0 && !Thread.holdsLock(lock)) { // the first merge only, once it has its copy
                     started.countDown();
                     try {
                         go.await();
@@ -304,7 +305,7 @@ public class Checks {
         Thread older = new Thread(Radars::rebuild), newer = new Thread(Radars::rebuild);
         older.start();
         started.await();
-        synchronized (get(Radars.class, "LOCK")) {
+        synchronized (lock) {
             countries.put("ch", Collections.singletonList(cam(5000, 80, "F", 1)));
         }
         newer.start();
