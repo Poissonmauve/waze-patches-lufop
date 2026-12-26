@@ -155,8 +155,6 @@ final class MoreCamerasTest {
             TestHarness.assertEquals("Radar fixe dans 600 mètres. Limite 50.", Loud.words(live, 618), "spoken");
             TestHarness.assertEquals("Radar fixe dans 250 mètres. Limite 50.", Loud.words(live, 262), "spoken, near");
             TestHarness.assertEquals("620 m · Radar fixe · 50", AlertCard.title(live, 618), "the notification");
-            TestHarness.assertTrue(AlertCard.listens("a.b/a.b.C:com.honda.ms.dm.sab/x.Listener"), "RoadSync listens");
-            TestHarness.assertTrue(!AlertCard.listens("com.honda.ms.dm.sabre/x.Y") && !AlertCard.listens(null), "it does not");
             TestHarness.assertEquals("1,0 km devant toi \u00B7 A 1", AlertCard.body(live, 1040, ""), "no four digits: Android hides them");
             MobileSpeedCameras.MobileCamera bare = TestHarness.makeCam(
                     "blz:2", 52.5, 13.4, MobileSpeedCameras.KIND_FIXED_SPEED, "50 km/h", 50, "", 1);

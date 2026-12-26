@@ -11,8 +11,6 @@ carte et en navigation. Ce dossier y ajoute ce que notre Waze a en plus :
   au-dessus ; trois bips aigus à l'approche et de nouveau à 500 m, le radar annoncé à voix haute avec sa distance et sa limite,
   une vibration ; puis, au-dessus de la limite, un bip toutes les 3 secondes, toutes les 2 à partir de 500 m, chaque seconde à
   partir de 200 m, jusqu'à ce qu'on ralentisse ou qu'il soit passé. La carte prévient si le volume est coupé ou faible ;
-- **un seul message par radar pour Honda RoadSync**, avec ou sans itinéraire, quand RoadSync a l'accès aux notifications du
-  téléphone (jamais essayé sur la moto) ;
 - pas d'alerte pour un radar connu pour surveiller l'autre sens.
 
 ## Installer
