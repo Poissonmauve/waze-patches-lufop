@@ -40,6 +40,8 @@ final class BikeNotice {
                     .addRemoteInput(new RemoteInput.Builder("ok").setLabel("OK").build())
                     .setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY).build();
             long now = System.currentTimeMillis();
+            // no number of four digits here: Android hides such a message from other apps, as a one-time code
+            String title = Radars.title(cam) + (cam[2] > 0 ? " · " + Texts.speed(cam[2]) + " " + Texts.speedUnit() : "");
             nm.cancel(id);
             nm.notify(++id, new Notification.Builder(c, CHANNEL)
                     .setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -47,9 +49,9 @@ final class BikeNotice {
                     .setWhen(now)
                     .addAction(answer)
                     .setStyle(new Notification.MessagingStyle(new Person.Builder().setName("Waze").build())
-                            .addMessage(Texts.distance(distance), now, new Person.Builder().setName(Radars.title(cam)).build()))
+                            .addMessage(Texts.distance(distance), now, new Person.Builder().setName(title).build()))
                     .build());
-            Log.v("ForsighRadars", "message for RoadSync: " + Radars.title(cam) + ", " + distance + " m");
+            Log.v("ForsighRadars", "message for RoadSync: " + title + ", " + distance + " m");
         } catch (Throwable t) {
             Log.w("ForsighRadars", "no message for RoadSync: " + t);
         }
