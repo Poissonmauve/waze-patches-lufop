@@ -1,3 +1,9 @@
+# [1.0.66](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.66) (2026-12-26)
+
+### Bug Fixes
+
+* no more messages for Honda RoadSync: it only takes those of a fixed list of apps, without Waze
+
 # [1.0.64](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.64) (2026-12-26)
 
 ### Bug Fixes
