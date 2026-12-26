@@ -1,3 +1,9 @@
+# [1.0.65-dev](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.65-dev) (2026-12-26)
+
+### Bug Fixes
+
+* a country's Radarbot cameras no longer disappear for minutes at start-up
+
 # [1.0.60-dev](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.60-dev) (2026-12-26)
 
 ### Bug Fixes
