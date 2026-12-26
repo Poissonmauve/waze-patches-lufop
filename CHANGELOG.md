@@ -1,3 +1,9 @@
+# [1.0.59](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.59) (2026-12-26)
+
+### Bug Fixes
+
+* the message for Honda RoadSync gives the speed limit too
+
 # [1.0.56](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.56) (2026-12-25)
 
 ### Features
