@@ -119,10 +119,6 @@ EDITS = [
      r"\.setOnlyAlertOnce\(false\)", ".setOnlyAlertOnce(AlertCard.updating)"),
     ("MobileWatcherService.java", "alert notification: written again in place",
      r"^( *)nm\.cancel\(NOTIF_AA_ALERT_ID\);\n(?= *nm\.notify)", r"\1if (!AlertCard.updating) nm.cancel(NOTIF_AA_ALERT_ID);\n"),
-    ("MobileWatcherService.java", "alert notification: no pop-up over Maps",
-     r"nm\.notify\(NOTIF_AA_ALERT_ID, nb\.build\(\)\);", "nm.notify(NOTIF_AA_ALERT_ID, AlertCard.quiet(nb, app).build());"),
-    (CAMERAS, "alert notification: for Honda RoadSync with Maps in front too",
-     r"if \(AA_ALERTS && \(carMode \|\| !appFg\)\)", "if (AA_ALERTS && (carMode || !appFg || AlertCard.once(c)))"),
     ("MobileWatcherService.java", "alert notification: the number AlertCard looks for",
      r"^    private static final int NOTIF_AA_ALERT_ID = 41008;\n", r"\g<0>"),
     ("SpeedAlerts.java", "alert: the road's limit when the camera has none",
@@ -207,6 +203,8 @@ for name, what, old, new in EDITS:
 if missing:
     fail(missing)
 
+# ee507ec moved it to an app of its own and forbids it here, but left the file: their own check fails on it
+(app / "GpsSpoofer.java").unlink(missing_ok=True)
 out[app / "NoWarnZones.java"] = zones
 for file in here.glob("*.java"):
     out[app / file.name] = file.read_text(encoding="utf-8")
