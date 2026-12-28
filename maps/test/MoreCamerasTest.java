@@ -202,6 +202,7 @@ final class MoreCamerasTest {
             }
             int start = OverLimit.beeps;
             int before = 0, last = 0, passed = 0;
+            double first = 0;
             for (double lat = 52.5000; lat < 52.5130; lat += speed / 111_195.0) {
                 Location l = TestHarness.makeLocation(lat, 13.4, speed, 0f);
                 MobileSpeedCameras.lastLocation = l;
@@ -213,6 +214,7 @@ final class MoreCamerasTest {
                         what + ": a position every second during the alert only");
                 double left = (camera[0] / 1e6 - lat) * 111_195;
                 int n = OverLimit.beeps - start;
+                if (n > 0 && first == 0) first = left;
                 if (left > 200) before = n;
                 else if (left > 0) last = n - before;
                 else if (left < -60) passed = Math.max(passed, n);
@@ -220,7 +222,8 @@ final class MoreCamerasTest {
             int total = OverLimit.beeps - start;
             String how = what + (route ? ", on a route" : ", without a route") + ": " + before + " + " + last + " beeps";
             if (!alert) TestHarness.assertEquals(0, total, how);
-            else if (!beeps) TestHarness.assertEquals(1, total, how);
+            // v1rtu0s chooses how far ahead it warns, by the camera's limit; from far away, ours sound again at 500 m
+            else if (!beeps) TestHarness.assertEquals(first > 650 ? 2 : 1, total, how + ", first at " + Math.round(first) + " m");
             else {
                 TestHarness.assertTrue(before >= 3 && before <= 25, how);
                 int seconds = 200 / speed;

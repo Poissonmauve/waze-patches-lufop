@@ -45,7 +45,7 @@ EDITS = [
      r"\g<0>        if (MoreCameras.ours(cam)) return MoreCameras.name(cam);\n"),
 
     (CAMERAS, "alert on a route: only for the driver's direction",
-     r"^( *)if \(directDist > reachM \+ 260\.0\) continue;\n", r"\g<0>\1if (!MoreCameras.facing(cam, drivenHeading)) continue;\n"),
+     r"^( *)if \(directDist > camWarnReachM \+ 260\.0\) continue;\n", r"\g<0>\1if (!MoreCameras.facing(cam, drivenHeading)) continue;\n"),
     (CAMERAS, "alert without a route: only for the driver's direction",
      r"^( *)if \(!drivingNow && directD > 250\.0\) continue;\n", r"\g<0>\1if (!MoreCameras.facing(cam, drivenHeading)) continue;\n"),
     (CAMERAS, "alert on a route: the first beep",
@@ -203,8 +203,6 @@ for name, what, old, new in EDITS:
 if missing:
     fail(missing)
 
-# ee507ec moved it to an app of its own and forbids it here, but left the file: their own check fails on it
-(app / "GpsSpoofer.java").unlink(missing_ok=True)
 out[app / "NoWarnZones.java"] = zones
 for file in here.glob("*.java"):
     out[app / file.name] = file.read_text(encoding="utf-8")
