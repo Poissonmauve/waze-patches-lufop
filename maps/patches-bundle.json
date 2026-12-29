@@ -1,10 +1,10 @@
 {
- "created_at": "2026-12-28T22:56:07",
- "description": "Google Maps: Radarbot + Lufop + Blitzer.de, on v1rtu0s 2.9.9-blitzer.28",
- "download_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/download/maps-v1.0.40/google-maps-radars-1.0.40.mpp",
+ "created_at": "2026-12-29T07:39:01",
+ "description": "Google Maps: Radarbot + Lufop + Blitzer.de, on v1rtu0s 2.9.9-blitzer.29",
+ "download_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/download/maps-v1.0.41/google-maps-radars-1.0.41.mpp",
  "signature_download_url": "",
- "version": "1.0.40",
- "page_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/maps-v1.0.40",
- "upstream": "25459103eaf6e902cd78a45f101f8e5c9d0e0837",
+ "version": "1.0.41",
+ "page_url": "https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/maps-v1.0.41",
+ "upstream": "d693a97fc7a3256df24f2b64ede2fc7b25e9d986",
  "ours": "cbabc68"
 }
