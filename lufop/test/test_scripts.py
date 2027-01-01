@@ -1,8 +1,8 @@
-"""Tests of pick.py, changelog.py, health.py and circuit.py. Run: python3 -m unittest discover lufop/test"""
+"""Tests of pick.py, changelog.py, health.py, circuit.py and watch.py. Run: python3 -m unittest discover lufop/test"""
 import datetime, pathlib, subprocess, sys, tempfile, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
-import changelog, circuit, health, pick
+import changelog, circuit, health, pick, watch
 
 D = pick.DAY
 
@@ -125,6 +125,45 @@ class Circuit(unittest.TestCase):
     def test_there_and_back(self):
         self.assertFalse(circuit.turns_back(self.LINE))
         self.assertTrue(circuit.turns_back(self.LINE + self.LINE[::-1]))
+
+
+class Watch(unittest.TestCase):
+    NOW = datetime.datetime(2027, 1, 10, 12, tzinfo=datetime.timezone.utc)
+
+    def ago(self, hours):
+        return (self.NOW - hours * watch.HOUR).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def test_workflow_that_stopped(self):
+        runs = [{"conclusion": "failure", "created_at": self.ago(1)}, {"conclusion": "success", "created_at": self.ago(13)}]
+        self.assertEqual(list(watch.stopped("build.yml", runs, self.NOW)), [])
+        self.assertEqual(len(list(watch.stopped("build.yml", runs[:1], self.NOW))), 1)
+        self.assertEqual(len(list(watch.stopped("build.yml", [], self.NOW))), 1)
+
+    def test_issues(self):
+        def issue(title, hours, who="github-actions[bot]"):
+            return {"number": 1, "title": title, "created_at": self.ago(hours), "user": {"login": who}}
+        down = "Source de radars en panne / camera source down"
+        self.assertEqual(len(list(watch.issues([issue(down, 6)], self.NOW))), 1)
+        self.assertEqual(list(watch.issues([issue(down, 1), issue(down, 6, "someone"), issue("idea", 6)], self.NOW)), [])
+
+    def test_titles_are_those_of_the_workflows(self):
+        folder = pathlib.Path(__file__).parent.parent.parent / ".github/workflows"
+        text = "".join(f.read_text(encoding="utf-8") for f in folder.glob("*.yml"))
+        for title in watch.ISSUES:
+            self.assertIn('"' + title, text)
+
+    def test_another_version_of_the_app(self):
+        self.assertEqual(list(watch.other_app("Waze", {"5.30.0.0"}, {"5.30.0.0"})), [])
+        self.assertEqual(list(watch.other_app("Waze", set(), {"5.30.0.0"})), [])
+        self.assertEqual(len(list(watch.other_app("Waze", {"5.31.0.0"}, {"5.30.0.0"}))), 1)
+
+    def test_one_comment_per_problem(self):
+        def last(hours, *problems):
+            return {"created_at": self.ago(hours), "body": "\n".join("- " + p for p in problems)}
+        for problems, comment, do in (([], None, ""), ([], last(1, "a"), "delete"), (["a"], None, "post"),
+                                      (["a"], last(1, "a"), ""), (["a"], last(1, "a", "b"), ""), (["a", "b"], last(1, "a"), "post"),
+                                      (["a"], last(1, "a longer one"), "post"), (["a"], last(73, "a"), "post")):
+            self.assertEqual(watch.to_write(problems, comment, self.NOW), do, (problems, comment))
 
 
 if __name__ == "__main__":
