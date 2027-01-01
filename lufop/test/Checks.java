@@ -386,6 +386,11 @@ public class Checks {
                 && LufopPage.zipOf("\"data:text/html;base64,PGh0bWw+\"") == null && LufopPage.zipOf("\"!\"") == null);
         check("Lufop page: an address cannot end the script", LufopPage.quote("a\"'\\<").equals("\"a\\u0022\\u0027\\u005c\\u003c\""));
         check("Update row: newer or not", Updates.newer("1.0.80-dev", "1.0.79") && Updates.newer("1.0.10", "1.0.9") && !Updates.newer("1.0.78", "1.0.78"));
+        Updates.latest = "9.0.0";
+        Updates.originals = Updates.originalsIn("{\"app\": \"5.30.0.0 5.31.0.0\"}");
+        check("Update row: says when another original is needed", Updates.status("5.30.0.0").contains("Tap to update")
+                && Updates.status("5.29.0.0").contains("5.30.0.0, 5.31.0.0") && Updates.status("").contains("Tap to update"));
+        Updates.latest = null;
         check("Update row: this build and its channel are filled in", Updates.VERSION.matches("\\d+\\.\\d+\\.\\d+(-dev)?")
                 && Updates.POINTER.contains(Updates.VERSION.endsWith("-dev") ? "/dev/" : "/main/"));
         LufopImportActivity.file(Contexts.app()).delete();

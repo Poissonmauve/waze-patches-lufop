@@ -140,7 +140,7 @@ public final class SourceRows {
                 if (!LufopPage.busy) refresh();
             }
         });
-        return Updates.status();
+        return Updates.status(Contexts.app());
     }
 
     public static Runnable updateOpener(final Activity activity) {

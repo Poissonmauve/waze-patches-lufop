@@ -349,7 +349,7 @@ final class MoreCameras {
     /** The page writes it again every second. */
     static String updateStatus() {
         Updates.check(new Nothing());
-        return Updates.status();
+        return Updates.status(Shapes.appContext());
     }
 
     static Intent pickLufop() {

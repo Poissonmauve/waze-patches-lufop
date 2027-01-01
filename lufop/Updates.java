@@ -1,6 +1,7 @@
 package io.github.forsigh.waze.extension.audioapps.radars;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.SystemClock;
@@ -28,6 +29,8 @@ final class Updates {
     private static final long AGAIN_MS = 10 * 60_000L;
 
     static volatile String latest;
+    /** The versions of the original app the newest one is made for, separated by spaces; empty when not told. */
+    static volatile String originals = "";
     private static volatile boolean failed;
     private static long askedAt;
 
@@ -39,12 +42,26 @@ final class Updates {
     }
 
     /** Under the row's name. */
-    static String status() {
+    static String status(Context context) {
+        String mine = "";
+        try {
+            mine = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+        } catch (Throwable ignored) { // the rest of the row does not need it
+        }
+        return status(mine);
+    }
+
+    static String status(String mine) {
         String now = latest;
         if (now == null) return VERSION + (failed ? text(", newest one unknown (no network?)", ", dernière version inconnue (pas de réseau ?)")
                 : text(", checking…", ", vérification…"));
         if (!newer(now, VERSION)) return VERSION + text(", up to date", ", à jour");
-        return text("New version ", "Nouvelle version ") + now + text(" (you have ", " (tu as la ") + VERSION
+        String have = text("New version ", "Nouvelle version ") + now + text(" (you have ", " (tu as la ") + VERSION;
+        if (mine != null && !mine.isEmpty() && !originals.isEmpty() && !(" " + originals + " ").contains(" " + mine + " ")) {
+            return have + text("). It needs another original file, to download first: ", "). Il lui faut un autre fichier d'origine, à télécharger d'abord : ")
+                    + originals.replace(" ", ", ") + ".";
+        }
+        return have
                 + text("). Tap to update.", "). Touche pour mettre à jour.");
     }
 
@@ -66,9 +83,9 @@ final class Updates {
         new Thread("ForsighUpdates") {
             @Override
             public void run() {
-                String before = status();
+                String before = status("");
                 try {
-                    latest = ask();
+                    ask();
                     failed = false;
                 } catch (Throwable t) {
                     failed = true;
@@ -77,12 +94,12 @@ final class Updates {
                     }
                     Log.w("ForsighUpdates", "newest version unknown: " + t);
                 }
-                if (!status().equals(before)) changed.run();
+                if (!status("").equals(before)) changed.run();
             }
         }.start();
     }
 
-    private static String ask() throws Exception {
+    private static void ask() throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(POINTER).openConnection();
         try {
             h.setConnectTimeout(10_000);
@@ -91,7 +108,9 @@ final class Updates {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String line; (line = r.readLine()) != null && body.length() < 20_000; ) body.append(line);
             }
-            return versionIn(body.toString());
+            String json = body.toString(), newest = versionIn(json);
+            originals = originalsIn(json);
+            latest = newest;
         } finally {
             h.disconnect();
         }
@@ -101,6 +120,11 @@ final class Updates {
         Matcher m = Pattern.compile("\"version\"\\s*:\\s*\"(\\d+(?:\\.\\d+)*(?:-dev)?)\"").matcher(json);
         if (!m.find()) throw new java.io.IOException("no version");
         return m.group(1);
+    }
+
+    static String originalsIn(String json) {
+        Matcher m = Pattern.compile("\"app\"\\s*:\\s*\"([0-9. ]*)\"").matcher(json);
+        return m.find() ? m.group(1).trim() : "";
     }
 
     /** The tap: Morphe's own queue of the apps that are behind. It asks before it starts. */
