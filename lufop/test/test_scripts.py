@@ -2,7 +2,7 @@
 import datetime, pathlib, subprocess, sys, tempfile, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
-import changelog, circuit, health, pick, watch
+import changelog, circuit, health, news, pick, watch
 
 D = pick.DAY
 
@@ -166,6 +166,21 @@ class Watch(unittest.TestCase):
                                      (["a", "b"], last(1, "a"), "failure"), (["a"], last(1, "a longer one"), "failure"),
                                      (["a"], last(73, "a"), "failure")):
             self.assertEqual(watch.to_say(problems, check, self.NOW), say, (problems, check))
+
+
+class News(unittest.TestCase):
+    def test_only_what_is_new_and_from_people(self):
+        def by(login, kind="User", **more):
+            return {"user": {"login": login, "type": kind}, "body": "a\n##[b", **more}
+        since, old, new = "2027-01-01T00:00:00Z", "2026-12-31T00:00:00Z", "2027-01-02T00:00:00Z"
+        found = list(news.lines(
+            [{"tag_name": "v2", "published_at": new, "body": "x" * 999}, {"tag_name": "v1", "published_at": old, "body": ""}],
+            [{"author": None, "commit": {"message": "feat: one\n\nmore"}}, {"author": {"type": "Bot"}, "commit": {"message": "no"}}],
+            [by("a", number=1, state="open", title="t", created_at=new), by("a", number=2, state="open", title="t", created_at=old),
+             by("me", number=3, state="open", title="t", created_at=new)],
+            [by("b", issue_url="x/issues/2"), by("b", "Bot", issue_url="x/issues/2")], since, ["me"]))
+        self.assertEqual(found, ["Release v2: " + "x" * 700 + "…", "Commit: feat: one", "New issue #1 (open): t: a [b",
+                                 "Comment on #2 by b: a [b"])
 
 
 if __name__ == "__main__":
