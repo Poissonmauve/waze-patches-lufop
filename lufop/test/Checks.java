@@ -361,7 +361,7 @@ public class Checks {
         check("Lufop zip: limits, kinds, no trucks, no rubbish", n == 4 && merged().length == 4
                 && all.contains("[48100000, 2100000, 50, " + type("F") + ", 2, -1]")
                 && all.contains("[46500000, 6600000, 0, " + type("ME") + ", 2, -1]") && all.contains(", 0, " + type("S") + ", 2"));
-        check("Lufop row: counts and dates", SourceRows.lufop().startsWith("4 zones, imported "));
+        check("Lufop row: counts and dates", SourceRows.lufop().startsWith("4 zones of "));
         byte[] good = zip("FRFixeFR50.asc", "2.1, 48.1, \"a\"\n");
         int none = load("not a zip".getBytes()), empty = load(zip("readme.txt", "hello"));
         boolean refused = false;

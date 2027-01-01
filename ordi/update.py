@@ -11,13 +11,13 @@ HERE = HOME / "Library/Application Support/Patchs"  # key, list of patches, down
 DOWNLOADS = HOME / "Downloads"
 RAW = "https://raw.githubusercontent.com/Poissonmauve/waze-patches-lufop/main/"
 RELEASES = "https://github.com/Poissonmauve/waze-patches-lufop/releases/download/"
-LUFOP_PAGE = "https://lufop.net/zones-de-danger-france-et-europe-asc-et-ov2/"
-LUFOP_OLD_DAYS = 31
+LUFOP_PAGE = "https://lufop.net/telechargement-radars-asc-csv/"
+LUFOP_OLD_DAYS = 35
 
 # name, where the newest version is announced, the original app, and the names it can have on the phone
 APPS = [
     ("Waze", "patches-bundle.json", "com.waze", r"com\.waze"),
-    ("Google Maps", "maps/patches-bundle.json", "com.google.android.apps.maps", r"app\.(morphe|revanced)\.android\.apps\.maps"),
+    ("Google Maps", "maps/patches-bundle.json", "com.google.android.apps.maps", r"org\.ungoogled\.android\.apps\.maps"),
 ]
 
 
@@ -97,14 +97,17 @@ def install_problem(output):
 
 
 def lufop_zip(folder):
-    """The newest Lufop zip there: its files are named like FRFixeFR50.asc."""
-    for f in sorted(folder.glob("*.zip"), key=lambda f: f.stat().st_mtime, reverse=True):
+    """The Lufop zip with the newest data there, and its date: its files are named like FRFixeFR50.asc."""
+    best = None, None
+    for f in folder.glob("*.zip"):
         try:
-            if any(re.search(r"(^|/)[A-Z]{2}[A-Z][^/]*\.asc$", n, re.I) for n in zipfile.ZipFile(f).namelist()):
-                return f
+            with zipfile.ZipFile(f) as z:
+                made = max((i.date_time for i in z.infolist() if re.search(r"(^|/)[A-Z]{2}[A-Z][^/]*\.asc$", i.filename, re.I)), default=None)
+            if made and (best[1] is None or made > best[1]):
+                best = f, made
         except (zipfile.BadZipFile, OSError):
             pass
-    return None
+    return best
 
 
 def take(name, what):
@@ -133,6 +136,15 @@ class Phone:
                 target = DOWNLOADS / line.strip()
                 if not target.exists() and not (HERE / ("Morphe.keystore" if target.suffix == ".keystore" else "selection.json")).exists():
                     run(self.adb, "-s", self.serial, "pull", "/sdcard/Download/" + line.strip(), target)
+                    if target.suffix == ".keystore" and target.exists():
+                        print("La clé est copiée sur ce Mac : supprime maintenant celle du dossier Download du téléphone.", flush=True)
+
+    def pull_lufop(self):
+        """A Lufop zip downloaded on the phone counts as well."""
+        names = [l.strip() for l in self.shell("ls -t /sdcard/Download/").splitlines()
+                 if re.fullmatch(r"Lufop[\w .()-]*\.zip", l.strip(), re.I)]
+        if names:
+            run(self.adb, "-s", self.serial, "pull", "/sdcard/Download/" + names[0], HERE / f"lufop-{re.sub(r'[^A-Za-z0-9]', '_', self.serial)}.zip")
 
     def update(self, app, pointer, package, pattern, morphe):
         on_phone = installed(self.packages, pattern)
@@ -222,9 +234,11 @@ def main():
             print("Installation de Morphe sur ce Mac (une seule fois)…", flush=True)
             run(find("brew", pathlib.Path("/opt/homebrew/bin/brew")), "install", "morphe", timeout=1800)
         morphe = find("morphe", pathlib.Path("/opt/homebrew/bin/morphe"))
-        file = lufop_zip(DOWNLOADS)
-        for serial in serials:
-            phone = Phone(adb, serial, state)
+        everyone = [Phone(adb, serial, state) for serial in serials]
+        for phone in everyone:
+            phone.pull_lufop()
+        file, made = max((lufop_zip(DOWNLOADS), lufop_zip(HERE)), key=lambda found: found[1] or ())
+        for phone in everyone:
             print(f"— {phone.name}", flush=True)
             phone.pull_exports()
             for app, pointer, package, pattern in APPS:
@@ -238,9 +252,10 @@ def main():
             for line in phone.lufop(file) if file else ():
                 say(line)
                 memory.write_text(json.dumps(state, indent=1))
-        if not file or time.time() - file.stat().st_mtime > LUFOP_OLD_DAYS * 86400:
+        if not file or time.time() - time.mktime(made + (0, 0, -1)) > LUFOP_OLD_DAYS * 86400:
             run("open", LUFOP_PAGE)
-            say("Lufop : ton fichier a plus d'un mois. La page s'est ouverte : télécharge « Zones de danger EU ASC », puis recommence.")
+            say(f"Lufop : {'tes zones datent du %02d/%02d/%d' % made[2::-1] if file else 'aucun fichier'}. La page s'est ouverte : télécharge "
+                "« Zones de danger Europe ASC » s'il est plus récent, puis recommence.")
     except Stop as e:
         say(str(e))
     return said

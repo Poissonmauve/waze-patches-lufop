@@ -254,6 +254,7 @@ public final class LufopImportActivity extends Activity {
         File out = file(context);
         File tmp = new File(out.getPath() + ".tmp");
         int kept = 0;
+        long made = 0;
         try (ZipInputStream zip = new ZipInputStream(raw);
              Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
             ZipEntry e;
@@ -267,6 +268,7 @@ public final class LufopImportActivity extends Activity {
                 int type = typeOf(base);
                 if (type == SKIP) continue;
                 int limit = limitOf(base);
+                made = Math.max(made, e.getTime());
                 // not closed: closing the reader would close the zip stream
                 BufferedReader r = new BufferedReader(new InputStreamReader(zip, StandardCharsets.ISO_8859_1));
                 String line;
@@ -294,6 +296,8 @@ public final class LufopImportActivity extends Activity {
         //noinspection ResultOfMethodCallIgnored
         out.delete();
         if (!tmp.renameTo(out)) throw new java.io.IOException("rename failed");
+        //noinspection ResultOfMethodCallIgnored
+        if (made > 0) out.setLastModified(made); // the row gives the age of Lufop's data, not of the import
         Log.i(TAG, "imported " + kept + " " + perCountry);
         return kept;
     }

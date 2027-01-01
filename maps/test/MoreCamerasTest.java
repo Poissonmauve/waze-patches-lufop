@@ -96,7 +96,7 @@ final class MoreCamerasTest {
             }
         }
         TreeMap<String, Integer> countries = new TreeMap<>();
-        r = MoreCameras.readLufop(new ByteArrayInputStream(zip.toByteArray()), countries);
+        r = MoreCameras.readLufop(new ByteArrayInputStream(zip.toByteArray()), countries, new long[1]);
         TestHarness.assertEquals("{DE=1, FR=2}", countries.toString(), "Lufop's countries, no trucks");
         TestHarness.assertEquals("[48850000, 2350000, 50, 0, -1]", Arrays.toString(r.get(0)), "Lufop, fixed 50");
         TestHarness.assertEquals(0, r.get(1)[2], "Lufop, red light without a limit");

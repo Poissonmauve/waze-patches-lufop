@@ -1,4 +1,4 @@
-import json, os, pathlib, sys, tempfile, unittest, zipfile
+import json, os, pathlib, sys, tempfile, time, unittest, zipfile
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
@@ -15,8 +15,8 @@ class Words(unittest.TestCase):
                 update.phones(listing)
 
     def test_installed(self):
-        packages = "package:com.google.android.apps.maps\npackage:app.morphe.android.apps.maps\npackage:com.waze\n"
-        self.assertEqual([update.installed(packages, a[3]) for a in update.APPS], ["com.waze", "app.morphe.android.apps.maps"])
+        packages = "package:com.google.android.apps.maps\npackage:org.ungoogled.android.apps.maps\npackage:com.waze\n"
+        self.assertEqual([update.installed(packages, a[3]) for a in update.APPS], ["com.waze", "org.ungoogled.android.apps.maps"])
         self.assertIsNone(update.installed("package:com.google.android.apps.maps\n", update.APPS[1][3]))
 
     def test_original(self):
@@ -40,18 +40,20 @@ class Words(unittest.TestCase):
     def test_lufop_zip(self):
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)
-            for age, (name, inside) in enumerate((("a.zip", "FRFixeFR50.asc"), ("b.zip", "photo.jpg"))):
+            for age, (name, inside) in enumerate((("a.zip", "FRFixeFR50.asc"), ("old.zip", "FRFixeFR50.asc"), ("b.zip", "photo.jpg"))):
                 with zipfile.ZipFile(d / name, "w") as z:
-                    z.writestr(inside, "x")
+                    z.writestr(zipfile.ZipInfo(inside, (2026, 12 - age, 1, 0, 0, 0)), "x")
                 os.utime(d / name, (1000 + age, 1000 + age))
             (d / "c.zip").write_text("not a zip")
-            self.assertEqual(update.lufop_zip(d).name, "a.zip")
+            file, made = update.lufop_zip(d)  # the newest data, not the newest download
+            self.assertEqual((file.name, made[:3]), ("a.zip", (2026, 12, 1)))
+            self.assertEqual(update.lufop_zip(d / "nowhere"), (None, None))
 
 
 class WholeRun(unittest.TestCase):
     """A pretend phone, a pretend Morphe: what is asked of them, and what the person reads."""
 
-    def go(self, install="Success", state=None, original=True, key=True, lufop_read=True):
+    def go(self, install="Success", state=None, original=True, key=True, lufop_read=True, lufop=None):
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)
             down, here = d / "Downloads", d / "Patchs"
@@ -64,7 +66,7 @@ class WholeRun(unittest.TestCase):
             if state:
                 (here / "state.json").write_text(json.dumps({"S": state}))
             with zipfile.ZipFile(down / "lufop.zip", "w") as z:
-                z.writestr("FRFixeFR50.asc", "2,48")
+                z.writestr(zipfile.ZipInfo("FRFixeFR50.asc", lufop or time.localtime()[:6]), "2,48")
             asked = []
 
             def run(*args, timeout=0):
@@ -110,6 +112,11 @@ class WholeRun(unittest.TestCase):
         self.assertIn("fichier d'origine 5.30.0.0", said[0])
         self.assertTrue(any("apkmirror" in a for a in asked))
         self.assertIn("Clé de signature", self.go(key=False)[0][0])
+
+    def test_lufop_old(self):
+        said, asked, *_ = self.go(lufop=(2026, 1, 2, 0, 0, 0))
+        self.assertIn("datent du 02/01/2026", said[-1])
+        self.assertIn("open " + update.LUFOP_PAGE, asked)
 
     def test_lufop_not_read(self):
         said, asked, saved, *_ = self.go(lufop_read=False)

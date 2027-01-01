@@ -24,13 +24,16 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
 /**
- * Lufop's page inside the app: the driver passes the site's own check and taps the zip, and its file goes straight to
- * the import. Nothing is clicked or answered in their place, and a file can still be chosen by hand.
+ * Lufop's page inside the app: once the driver has passed the site's own check, its free zip is fetched and goes straight
+ * to the import. The check is never answered in their place, and a file can still be chosen by hand.
  *
  * Also used in Google Maps (maps/apply.py). No lambdas: see maps/MoreCameras.java.
  */
 final class LufopPage {
-    static final String PAGE = "https://lufop.net/zones-de-danger-france-et-europe-asc-et-ov2/";
+    static final String PAGE = "https://lufop.net/telechargement-radars-asc-csv/";
+    /** Follows the page's own link to the free ASC zip. Not there, as on the site's check: nothing happens. */
+    static final String FOLLOW = "(function(){var a=document.querySelector('a[href$=\"?file_id=32\"]');"
+            + "if(a)location.href=a.href;return !!a})()";
     private static final int MAX_BYTES = 30_000_000, STEP_MS = 300, TIMEOUT_MS = 90_000;
 
     /** What to do with the zip; called on the main thread. */
@@ -55,8 +58,8 @@ final class LufopPage {
         new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Lufop")
                 .setMessage(status + "\n\n" + text(
-                        "Update opens lufop.net here: tap the zip \"Zones de danger EU ASC\" and it is imported by itself.",
-                        "« Mettre à jour » ouvre lufop.net ici : touche le zip « Zones de danger EU ASC », il s'importe tout seul."))
+                        "Update opens lufop.net here: answer its check if it asks for one, and the zones are imported by themselves.",
+                        "« Mettre à jour » ouvre lufop.net ici : réponds à sa vérification s'il la demande, et les zones s'importent toutes seules."))
                 .setNeutralButton(text("Choose a file", "Choisir un fichier"), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
@@ -131,7 +134,7 @@ final class LufopPage {
         private final WebView web;
         private final TextView line;
         private long until;
-        private boolean closed;
+        private boolean closed, followed;
 
         Page(Activity activity, Taker taker) {
             this.activity = activity;
@@ -151,8 +154,8 @@ final class LufopPage {
 
             int pad = Math.round(12 * activity.getResources().getDisplayMetrics().density);
             line.setPadding(pad, pad, pad, pad);
-            line.setText(text("Tap the zip \"Zones de danger EU ASC\". Back to leave.",
-                    "Touche le zip « Zones de danger EU ASC ». Retour pour quitter."));
+            line.setText(text("The zip comes by itself after the site's check. If not: Zones de danger Europe ASC, Télécharger.",
+                    "Le zip vient tout seul après la vérification du site. Sinon : Zones de danger Europe ASC, Télécharger."));
             LinearLayout all = new LinearLayout(activity);
             all.setOrientation(LinearLayout.VERTICAL);
             all.setFitsSystemWindows(true);
@@ -163,6 +166,17 @@ final class LufopPage {
             dialog.setOnKeyListener(this);
             dialog.show();
             web.loadUrl(PAGE);
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            if (closed || followed || !url.startsWith(PAGE)) return;
+            web.evaluateJavascript(FOLLOW, new ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String found) {
+                    followed |= "true".equals(found); // once: after that, the driver taps
+                }
+            });
         }
 
         /** Only Lufop's own pages in here; the rest, such as an advertisement, opens in the browser. */
