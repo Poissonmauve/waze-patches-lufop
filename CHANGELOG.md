@@ -1,3 +1,9 @@
+# [1.0.92-dev](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.92-dev) (2027-01-01)
+
+### Other
+
+* Forsigh 0.30.83-dev.3 (was 0.30.83-dev.1): [its changes](https://github.com/Forsigh/waze-patches/blob/dev/CHANGELOG.md)
+
 # [1.0.91-dev](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.91-dev) (2027-01-01)
 
 ### Features
