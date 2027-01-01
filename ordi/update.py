@@ -13,6 +13,7 @@ RAW = "https://raw.githubusercontent.com/Poissonmauve/waze-patches-lufop/main/"
 RELEASES = "https://github.com/Poissonmauve/waze-patches-lufop/releases/download/"
 LUFOP_PAGE = "https://lufop.net/telechargement-radars-asc-csv/"
 LUFOP_OLD_DAYS = 35
+KEY_PASSWORD = "Morphe"  # the one Morphe Manager gives every key it makes: it protects nothing, the file itself is the secret
 
 # name, where the newest version is announced, the original app, and the names it can have on the phone
 APPS = [
@@ -132,11 +133,11 @@ class Phone:
     def pull_exports(self):
         """Morphe writes its exports in the phone's Download folder."""
         for line in self.shell("ls /sdcard/Download/").splitlines():
-            if re.fullmatch(r"Morphe[\w .()-]*\.keystore|morphe_[\w .()-]*\.json", line.strip()):
+            if re.fullmatch(r"Morphe[\w .()-]*\.p12|morphe_[\w .()-]*\.json", line.strip()):
                 target = DOWNLOADS / line.strip()
-                if not target.exists() and not (HERE / ("Morphe.keystore" if target.suffix == ".keystore" else "selection.json")).exists():
+                if not target.exists() and not (HERE / ("Morphe.p12" if target.suffix == ".p12" else "selection.json")).exists():
                     run(self.adb, "-s", self.serial, "pull", "/sdcard/Download/" + line.strip(), target)
-                    if target.suffix == ".keystore" and target.exists():
+                    if target.suffix == ".p12" and target.exists():
                         print("La clé est copiée sur ce Mac : supprime maintenant celle du dossier Download du téléphone.", flush=True)
 
     def pull_lufop(self):
@@ -170,7 +171,7 @@ class Phone:
             run("open", f"https://www.apkmirror.com/?post_type=app_release&searchtype=apk&s={package}+{wanted}")
             raise Stop(f"il faut le fichier d'origine {wanted}. La page de téléchargement s'est ouverte : "
                        "laisse le fichier dans Téléchargements, puis recommence.")
-        key = take("Morphe.keystore", "Morphe*.keystore")
+        key = take("Morphe.p12", "Morphe*.p12")
         if not key:
             raise Stop("il manque la clé. Dans Morphe : Paramètres → Clé de signature → Exporter, dans le dossier "
                        "Download du téléphone. Puis recommence (une seule fois).")
@@ -180,7 +181,7 @@ class Phone:
 
         print(f"{app} : préparation de la {version}, quelques minutes…", flush=True)
         made = HERE / f"{package}-{version}.apk"
-        code, log = run(morphe, "patch", "-p", bundle, *(patch_flags(*chosen) if chosen else ()), "--keystore", key, "-o", made, source, timeout=1800)
+        code, log = run(morphe, "patch", "-p", bundle, *(patch_flags(*chosen) if chosen else ()), "--keystore", key, "--keystore-password", KEY_PASSWORD, "-o", made, source, timeout=1800)
         (HERE / "journal.txt").write_text(log)
         if code or not made.exists():
             raise Stop("la préparation a échoué, le téléphone n'a pas été touché. Détails dans journal.txt (dossier Patchs).")

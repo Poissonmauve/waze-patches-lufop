@@ -61,7 +61,7 @@ class WholeRun(unittest.TestCase):
             if original:
                 (down / "com.waze_5.30.0.0-1_apkmirror.com.apkm").touch()
             if key:
-                (down / "Morphe.keystore").write_text("k")
+                (down / "Morphe.p12").write_text("k")
             (here / "selection.json").write_text(json.dumps({"bundles": [{"bundleSource": SOURCE, "selections": {"com.waze": ["A"]}}]}))
             if state:
                 (here / "state.json").write_text(json.dumps({"S": state}))
@@ -92,10 +92,10 @@ class WholeRun(unittest.TestCase):
         said, asked, saved, down, here = self.go()
         self.assertEqual(said, ["Waze : mis à jour en 1.0.80", "Lufop dans Waze : zones à jour"])
         self.assertEqual(saved["com.waze"], "1.0.80")
-        self.assertTrue(any("patch -p" in a and "--exclusive -e A" in a and "Morphe.keystore" in a for a in asked))
+        self.assertTrue(any("patch -p" in a and "--exclusive -e A" in a and "--keystore-password Morphe -o" in a and "Morphe.p12" in a for a in asked))
         self.assertFalse(any("uninstall" in a for a in asked))
-        self.assertNotIn("Morphe.keystore", down)
-        self.assertEqual(sorted(here), ["Morphe.keystore", "journal.txt", "selection.json", "state.json"])
+        self.assertNotIn("Morphe.p12", down)
+        self.assertEqual(sorted(here), ["Morphe.p12", "journal.txt", "selection.json", "state.json"])
         mark = saved["lufop com.waze"]
         said, asked, *_ = self.go(state={"com.waze": "1.0.80", "lufop com.waze": mark})
         self.assertEqual(said, ["Waze : déjà à jour (1.0.80)"])
