@@ -24,9 +24,9 @@ Morphe Manager ne sait pas ce que l'ordinateur a installé : il peut encore prop
 
 1. Une seule fois, dans Morphe Manager : Paramètres → Patcheur → **Autoriser les déclencheurs externes**.
 2. Ensuite, dans Waze (Forsigh Patches → Alerts) ou dans Maps : ligne **Mise à jour**. Morphe s'ouvre avec la liste des applis en
-   retard : **Démarrer**, avec « Installer une fois terminé » coché.
+   retard : **Commencer**, avec « Installer une fois terminé » coché.
 
-Sans passer par une appli : appui long sur l'icône de Morphe → « Re-patch outdated apps », à glisser sur l'écran d'accueil.
+Sans passer par une appli : appui long sur l'icône de Morphe → « Re-patcher les applications obsolètes », à glisser sur l'écran d'accueil.
 
 Lufop : même page, ligne **Lufop** → **Mettre à jour**, et toucher le zip.
 
