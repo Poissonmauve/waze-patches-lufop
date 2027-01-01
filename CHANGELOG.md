@@ -1,3 +1,11 @@
+# [1.0.91-dev](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.91-dev) (2027-01-01)
+
+### Features
+
+* the Lufop row opens lufop.net inside Waze, and the zip tapped there is imported by itself
+* a new row tells whether this is the newest version, and opens Morphe's queue of updates
+* the update row says when the newest version needs another original Waze
+
 # [1.0.83-dev](https://github.com/Poissonmauve/waze-patches-lufop/releases/tag/v1.0.83-dev) (2027-01-01)
 
 ### Other
