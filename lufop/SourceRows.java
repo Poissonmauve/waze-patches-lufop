@@ -3,14 +3,13 @@ package io.github.forsigh.waze.extension.audioapps.radars;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
 import java.io.File;
+import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.text.DateFormat;
 import java.text.NumberFormat;
@@ -113,30 +112,43 @@ public final class SourceRows {
             @Override
             public void run() {
                 page = new WeakReference<>(activity);
-                new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                        .setTitle("Lufop")
-                        .setMessage(lufop() + "\n\n" + text(
-                                "1. On lufop.net, download the zip \"Zones de danger EU ASC\".\n2. Come back here and choose that file. It replaces the previous one.",
-                                "1. Sur lufop.net, télécharge le zip « Zones de danger EU ASC ».\n2. Reviens ici et choisis ce fichier. Il remplace le précédent."))
-                        .setNeutralButton("lufop.net", open(activity, new Intent(Intent.ACTION_VIEW, Uri.parse("https://lufop.net/"))))
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(text("Choose the file", "Choisir le fichier"),
-                                open(activity, new Intent(LufopImportActivity.PICK).setClass(activity, LufopImportActivity.class)))
-                        .show();
+                final Context app = activity.getApplicationContext();
+                LufopPage.ask(activity, lufop(), new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            activity.startActivity(new Intent(LufopImportActivity.PICK).setClass(activity, LufopImportActivity.class));
+                        } catch (Throwable t) { // Waze was patched without the row that declares the import
+                            LufopImportActivity.toast(activity, text("Patch Waze with \"Lufop danger zones\" first.",
+                                    "Il faut d'abord patcher Waze avec « Lufop danger zones »."));
+                        }
+                    }
+                }, new LufopPage.Taker() {
+                    @Override
+                    public void take(InputStream zip) {
+                        LufopImportActivity.importFrom(app, zip);
+                    }
+                });
             }
         };
     }
 
-    private static DialogInterface.OnClickListener open(final Activity activity, final Intent intent) {
-        return new DialogInterface.OnClickListener() {
+    public static String update() {
+        Updates.check(new Runnable() {
             @Override
-            public void onClick(DialogInterface dialog, int which) {
-                try {
-                    activity.startActivity(intent);
-                } catch (Throwable t) { // Waze was patched without the row that declares the import
-                    LufopImportActivity.toast(activity, text("Patch Waze with \"Lufop danger zones\" first.",
-                            "Il faut d'abord patcher Waze avec « Lufop danger zones »."));
-                }
+            public void run() {
+                if (!LufopPage.busy) refresh();
+            }
+        });
+        return Updates.status();
+    }
+
+    public static Runnable updateOpener(final Activity activity) {
+        page = new WeakReference<>(activity);
+        return new Runnable() {
+            @Override
+            public void run() {
+                Updates.open(activity);
             }
         };
     }

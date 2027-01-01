@@ -101,6 +101,18 @@ final class MoreCamerasTest {
         TestHarness.assertEquals("[48850000, 2350000, 50, 0, -1]", Arrays.toString(r.get(0)), "Lufop, fixed 50");
         TestHarness.assertEquals(0, r.get(1)[2], "Lufop, red light without a limit");
         TestHarness.assertEquals(100, r.get(2)[2], "Lufop, average speed 100");
+
+        TestHarness.resetAllState();
+        android.content.Context app = Shapes.appContext();
+        java.io.File dropped = new java.io.File(app.getExternalFilesDirs(null)[0], "lufop.zip");
+        java.nio.file.Files.write(dropped.toPath(), zip.toByteArray());
+        MoreCameras.takeDropped(app);
+        java.io.File kept = new java.io.File(app.getFilesDir(), "more_cameras/lufop.txt");
+        TestHarness.assertEquals(3, java.nio.file.Files.readAllLines(kept.toPath()).size(), "Lufop, a zip left by the computer");
+        TestHarness.assertTrue(!dropped.exists(), "Lufop, that zip is deleted");
+        TestHarness.assertTrue(kept.delete(), "Lufop, cleaned up");
+
+        TestHarness.assertTrue(Updates.newer("1.0.10", "1.0.9") && !Updates.newer("1.0.9", "1.0.9"), "Update, newer");
     }
 
     private static void download() throws Exception {
