@@ -2,8 +2,8 @@
 
 What it looks at: the other workflows still run; their issues; the announced files are there; our changes still fit
 the newest code of Forsigh and v1rtu0s, released or not; those are still made for the same Waze and Google Maps.
-All is well: nothing is written. Otherwise one comment on the open pull request of the branch "watch", whose comments
-wake Claude: once per problem, and again every 3 days while it lasts. The comment goes away with the problem.
+All is well: nothing is written. Otherwise the check "watch" of the open pull request of the branch "watch" fails, which
+wakes Claude: once per problem, and again every 3 days while it lasts. It passes again once the problem is gone.
 
 Argument, to try it out: a problem to pretend.
 """
@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).parent.parent
 HOUR = datetime.timedelta(hours=1)
 WORKFLOWS = ["build.yml", "maps.yml", "health.yml"]
 ISSUES = ("Publication en panne", "Source de radars en panne", "Blitzer.de : lecture des données")
-MARK = "<!-- watch -->"
+CHECK = "watch"
 
 
 def age(stamp, now):
@@ -43,12 +43,13 @@ def waze_versions(patches_list):
     return set(re.findall(r'"version": "(\d+\.\d+\.\d+\.\d+)"', patches_list))
 
 
-def to_write(problems, last, now):
-    """last: the comment there is, or None. What to do with it: "", "post" (wakes Claude) or "delete"."""
+def to_say(problems, last, now):
+    """last: the newest check there is, or None. What to add: "", "failure" (wakes Claude) or "success"."""
+    failing = last and last["conclusion"] == "failure"
     if not problems:
-        return "delete" if last else ""
-    known = last and all("- " + p in last["body"].splitlines() for p in problems)
-    return "" if known and age(last["created_at"], now) < 72 * HOUR else "post"
+        return "success" if failing else ""
+    known = failing and all("- " + p in last["output"]["summary"].splitlines() for p in problems)
+    return "" if known and age(last["completed_at"], now) < 72 * HOUR else "failure"
 
 
 def api(*args):
@@ -95,16 +96,15 @@ def main():
     problems = [p for p in sys.argv[1:] if p] or list(look(repo, now))
     print("\n".join(problems) or "all is well")
     owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
-    pull = api(f"{repo}/pulls?state=open&head={owner}:watch")[0]["number"]  # none: this run fails, and says so
-    mine = [c for c in api(f"{repo}/issues/{pull}/comments?per_page=100") if c["body"].startswith(MARK)]
-    do = to_write(problems, mine[-1] if mine else None, now)
-    if do:
-        for c in mine:
-            api("-X", "DELETE", f"{repo}/issues/comments/{c['id']}")
-    if do == "post":
+    head = api(f"{repo}/pulls?state=open&head={owner}:watch")[0]["head"]["sha"]  # none: this run fails, and says so
+    checks = api(f"{repo}/commits/{head}/check-runs?check_name={CHECK}&filter=all&per_page=100")["check_runs"]
+    say = to_say(problems, max(checks, key=lambda c: c["id"], default=None), now)
+    if say:
         run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-        body = "\n".join([MARK, "Something needs a look:", "", *("- " + p for p in problems), "", run])
-        api(f"{repo}/issues/{pull}/comments", "-f", "body=" + body)
+        api(f"{repo}/check-runs", "-f", "name=" + CHECK, "-f", "head_sha=" + head, "-f", "status=completed",
+            "-f", "conclusion=" + say, "-f", "details_url=" + run,
+            "-f", "output[title]=" + ("Something needs a look" if problems else "All is well again"),
+            "-f", "output[summary]=" + "\n".join("- " + p for p in problems or ["nothing"]))
 
 
 if __name__ == "__main__":

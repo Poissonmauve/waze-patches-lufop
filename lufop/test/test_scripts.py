@@ -157,13 +157,15 @@ class Watch(unittest.TestCase):
         self.assertEqual(list(watch.other_app("Waze", set(), {"5.30.0.0"})), [])
         self.assertEqual(len(list(watch.other_app("Waze", {"5.31.0.0"}, {"5.30.0.0"}))), 1)
 
-    def test_one_comment_per_problem(self):
+    def test_said_once_per_problem(self):
         def last(hours, *problems):
-            return {"created_at": self.ago(hours), "body": "\n".join("- " + p for p in problems)}
-        for problems, comment, do in (([], None, ""), ([], last(1, "a"), "delete"), (["a"], None, "post"),
-                                      (["a"], last(1, "a"), ""), (["a"], last(1, "a", "b"), ""), (["a", "b"], last(1, "a"), "post"),
-                                      (["a"], last(1, "a longer one"), "post"), (["a"], last(73, "a"), "post")):
-            self.assertEqual(watch.to_write(problems, comment, self.NOW), do, (problems, comment))
+            return {"completed_at": self.ago(hours), "conclusion": "failure" if problems else "success",
+                    "output": {"summary": "\n".join("- " + p for p in problems or ("nothing",))}}
+        for problems, check, say in (([], None, ""), ([], last(1), ""), ([], last(1, "a"), "success"), (["a"], None, "failure"),
+                                     (["a"], last(1), "failure"), (["a"], last(1, "a"), ""), (["a"], last(1, "a", "b"), ""),
+                                     (["a", "b"], last(1, "a"), "failure"), (["a"], last(1, "a longer one"), "failure"),
+                                     (["a"], last(73, "a"), "failure")):
+            self.assertEqual(watch.to_say(problems, check, self.NOW), say, (problems, check))
 
 
 if __name__ == "__main__":
