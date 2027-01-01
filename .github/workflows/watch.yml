@@ -1,7 +1,7 @@
 name: Watch
 
-# Twice a day, looks for what would otherwise go unnoticed (lufop/watch.py). Nothing wrong: nothing happens. Otherwise a
-# comment on the pull request of the branch "watch", which wakes Claude. This never touches the releases.
+# Twice a day, looks for what would otherwise go unnoticed (lufop/watch.py). Nothing wrong: nothing happens. Otherwise the
+# check "watch" fails on the pull request of the branch "watch", which wakes Claude. This never touches the releases.
 
 on:
   schedule:
@@ -14,8 +14,9 @@ on:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
+  issues: read
+  pull-requests: read
+  checks: write
   actions: write
 
 concurrency:
